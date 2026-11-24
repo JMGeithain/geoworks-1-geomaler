@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "name": "geomaler",
+  "kind": "application",
+  "backend": "ensemble12",
+  "cpu": "8086",
+  "long_name": "GeoMaler",
+  "token": "GMAL",
+  "sources": [{"language": "nasm", "path": "geomaler.nasm"}],
+  "view": {"width": 640, "height": 440},
+  "native_runtime_tested": false
+}

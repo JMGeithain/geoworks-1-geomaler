@@ -1,0 +1,108 @@
+GEOMALER 0.5 - Bitmap-Malprogramm fuer GeoWorks 1 (Ensemble 1.2 / 1.28)
+=========================================================================
+
+INSTALLATION
+  1. GeoWorks beenden.
+  2. out\GEOMALER.GEO nach GEOWORKS\WORLD kopieren.
+  3. TESTBILD.PCX nach GEOWORKS\DOCUMENT kopieren (zum Ausprobieren).
+  4. Optional, damit PCX-Dateien per Doppelklick im GeoManager mit
+     GeoMaler aufgehen, in GEOWORKS\GEOS.INI ergaenzen:
+       [fileManager]
+       filenameTokens = {
+       *.PCX = "GMAL",0,"GMAL",0
+       }
+     (Gibt es den Abschnitt schon, nur die Zeile *.PCX einfuegen.)
+
+BEDIENUNG
+  Links    Werkzeugleiste wie im Symbol-Editor, daneben die Palette mit
+           256 Farben und die Farbfelder Malfarbe und Hintergrund.
+  Mitte    das Bild, vergroessert (Lupe).
+  Rechts   das Bild in Originalgroesse (nur wenn vergroessert).
+
+  Werkzeuge (Taste):  Stift (S), Linie (L), Ellipse (K), gefuellte
+  Ellipse (Umschalt+K), Rechteck (Q), gefuelltes Rechteck (Umschalt+Q),
+  Fuellen (F), Radierer (X, malt mit der Hintergrundfarbe), Hand (H,
+  Ausschnitt verschieben), Pipette (P).
+  Linie, Ellipse und Rechteck zeigen beim Ziehen eine Vorschau.
+
+  Farbfelder: Klick auf ein Feld macht es aktiv (dicker Rahmen), ein
+  Klick in die Palette setzt die Farbe des aktiven Feldes.
+
+  Das Malfeld fuellt das Fenster aus, auch mit Zwischenstufen wie
+  1,8fach (das Bild behaelt seine Punkte). Menue Ansicht:
+    Raster ein/aus (Taste #)    feines Raster ab 3facher Lupe
+    Ans Fenster anpassen (A)    Anpassung wieder einschalten
+  + / -        Lupe 1 bis 32fach von Hand (Anpassung aus)
+  1 bis 5      Strichstaerke 1, 2, 3, 5, 8 Punkte (auch Knoepfe links,
+               < und >); Stift/Linie und Radierer je eigene Staerke
+  Strg+N/O/S/Z Neu, Oeffnen, Speichern, Rueckgaengig
+  Pfeiltasten  Ausschnitt verschieben
+  , und .      vorige / naechste Farbe
+  r R g G b B  Rot, Gruen, Blau der aktiven Farbe -16 / +16
+  U            Rueckgaengig (noch einmal U: wiederholen)
+  e            Echtfarben ein / aus
+
+  Datei: Neu (320 x 200, weiss), Oeffnen (Liste der PCX-Dateien,
+  beginnt in DOCUMENT), Speichern, Speichern unter (Name eintippen,
+  Eingabe speichert), Info.
+  Hilfe: Hilfeseite mit Seite hoch / Seite runter / Schliessen und
+  Bildlaufleiste (auch Pfeiltasten, Leertaste, Esc).
+
+DATEIFORMAT
+  PCX mit 256 Farben (8 Bit, 1 Ebene, RLE, Palette am Ende). Das lesen
+  praktisch alle Bildprogramme. Geoeffnet werden PCX-Dateien mit 256
+  Farben bis 64000 Punkte (z. B. 320 x 200, 300 x 200, 250 x 250).
+
+FARBEN
+  Mit 64K-/TrueColor-Treibern (z. B. BB72_64) zeigt GeoMaler alle 256
+  Farben genau an (24-Bit-Zeilen). Mit 16-Farben-Treibern rundet
+  GeoWorks jede Farbe auf die naechste der 16 Farben. Erkannt wird das
+  ueber GEOS.INI, Abschnitt [screen 0], Zeile device; Taste e schaltet um.
+
+AENDERUNGEN 0.5
+  - Eigene Vis-Klasse mit Mausgriff (wie Kindermaler und GWTEST, siehe
+    SDK-VIS-KLASSE.md): Maus, Tastatur und Zeichnen gehen an ein eigenes
+    Vis-Objekt statt an den Prozess. Beim Druecken greift GeoMaler die
+    Maus (UI 213), beim Loslassen gibt er sie frei (UI 204). Damit kommen
+    beim Ziehen alle Bewegungen und END_SELECT an. Faellt END_SELECT aus,
+    beendet die naechste Bewegung ohne Taste (BP ohne 8104h) den Strich.
+  - View-Attribut D010h, Objekt-Bounds 4000 x 3000, Stapel 4096 Byte,
+    Stapelende in DGROUP+14h auf das Ende der Klasse gesetzt.
+  - Start in MSG_GEN_PROCESS_OPEN_APPLICATION statt im ersten Zeichnen.
+  - Menue Bearbeiten / Rueckgaengig. Raster bei kleiner Lupe: Lupe wird
+    auf 3fach gestellt. Raster und Anpassen melden sich in der
+    Statuszeile. Ellipsen ohne Zacken oben und unten.
+  - Kein Rahmen mehr unter dem Mauspfeil (hinterliess mit Raster eine
+    weisse Spur); die Lage des Punktes steht weiter in der Statuszeile.
+
+AENDERUNGEN 0.4
+  - Malfeld fuellt das Fenster mit Zwischenstufen (z. B. 1,8fach statt
+    nur ganzer Stufen), Lupe auch 1,5fach; Raster schon ab 3fach.
+
+AENDERUNGEN 0.3a
+  - Doppelklick auf eine PCX-Datei im GeoManager oeffnet sie wieder:
+    GeoMaler probiert Ordner\Name, \Ordner\Name, den Namen allein und
+    das Ordnerfeld; klappt nichts, zeigt die Statuszeile das Erhaltene.
+
+AENDERUNGEN 0.3
+  - Absturz "bad handle passed to system" behoben (Taste nach einer
+    Meldung in der Statuszeile, z. B. Umschalt nach dem Speichern).
+  - Raster, Malfeld passt sich dem Fenster an, Menue Ansicht.
+  - Strichstaerken, Strg-Tasten, Lage des Punktes unter der Maus in
+    der Statuszeile.
+  - Frage vor Neu/Oeffnen, wenn das Bild geaendert ist. Beim Verlassen
+    mit ungespeichertem Bild: Rettungskopie STATE\GMRETTE.PCX, die beim
+    naechsten Start wieder geladen wird.
+  - Speichern unter: der erste Buchstabe ersetzt den Namensvorschlag.
+
+GRENZEN (0.3)
+  - Bildgroesse fest 320 x 200 bei "Neu", hoechstens 64000 Punkte.
+  - Keine Abfrage beim Verlassen, ob gespeichert werden soll.
+  - Noch kein Text, keine Auswahl / Ausschnitte kopieren.
+  - Die Hilfe ist eine Seite im Programmfenster, kein eigenes Fenster.
+
+ENTWICKLUNG
+  Assembler (NASM, 8086) mit dem SDK pcgeos-1-sdk-v2.
+  Symbole: tools/gen_icons.py, Hilfetext: tools/help_de.txt
+  Bauen:  SDK=/pfad/zu/pcgeos-1-sdk-v2 ./build.sh
+  Mit Emulator-Test (python3 mit unicorn und pillow):  ./build.sh test
