@@ -91,15 +91,31 @@ for my $i (0..$#vitems) {
 }
 $chunks{$hm}=[base(80,sibling=>[$primary_h|1,SAME_BLOCK],child=>[$ht,SAME_BLOCK],moniker=>$hm_m,hints=>$hm_hints).pack('C',2),3];
 $chunks{$hm_m}=[moniker('Hilfe',0),2]; $chunks{$hm_hints}=[pack('vv',0x4005,4),2];
-$chunks{$ht}=[base(68,sibling=>[$hm|1,SAME_BLOCK],moniker=>$ht_m,states=>0xc004).pack('vvv',0,0x1000,0x0c04),7];
+# real help window as in GeoZeit (AMATEUR.GEO): the menu item is a dialog
+# (GenInteraction 0x42) with a GenTextDisplay and a bar of buttons
+my %H; { my $c=$vh+2; $H{$_}=($c+=2)-2 for qw(dlgh text texth txt crun cel prun pel bar barh up upm dn dnm cl clm); }
+die "gen_helptext chunk numbers differ\n" unless $H{cel}==0x72 && $H{pel}==0x76;
+$chunks{$ht}=[base(80,sibling=>[$hm|1,SAME_BLOCK],child=>[$H{text},SAME_BLOCK],moniker=>$ht_m,hints=>$H{dlgh}).pack('C',0x42),3];
 $chunks{$ht_m}=[moniker('Hilfe zu GeoMaler',0),2];
+$chunks{$H{dlgh}}=[pack('v8',0x4041,0x10,0x10c7,0x1081,0,0,0x8300,0x8300),2];
+$chunks{$H{text}}=[base(85,sibling=>[$H{bar},SAME_BLOCK],hints=>$H{texth}).pack('v10',$H{txt},$H{crun},$H{prun},0,0,0x00c2,0xffff,0,0x01c0,16).pack('CC',0x22,0xc2),3];
+$chunks{$H{texth}}=[pack('v4',0x4200,8,0x600f,0),2];
+$chunks{$H{$_}}=[slurp("out/help_$_.bin"),2] for qw(txt crun cel prun pel);
+$chunks{$H{bar}}=[base(80,sibling=>[$ht|1,SAME_BLOCK],child=>[$H{up},SAME_BLOCK],hints=>$H{barh}).pack('C',0x82),3];
+$chunks{$H{barh}}=[pack('vv',0x4042,4),2];
+$chunks{$H{up}}=[base(68,sibling=>[$H{dn},SAME_BLOCK],moniker=>$H{upm}).pack('vvv',$H{text},SAME_BLOCK,0x226b),3];
+$chunks{$H{upm}}=[moniker('Seite hoch',0xff),2];
+$chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vvv',$H{text},SAME_BLOCK,0x226c),3];
+$chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
+$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
+$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
 # view grows with the window (hints 0x4015/0x4014)
 { my $v=$chunks{$view_h}[0]; set16(\$v,0x36,10000); set16(\$v,0x38,10000); set16(\$v,0x18,$vh);
   set16(\$v,0x42,0x22); set16(\$v,0x44,0x100b);   # output: our Vis object (chunk 22h, resource 11)
   set16(\$v,0x2e,0xd010);   # view attributes as PUZZLE: needed for the mouse grab
   $chunks{$view_h}[0]=$v; }
 $chunks{$vh}=[pack('v4',0x4015,4,0x4014,4),2];
-my $count=($vh+2-0x20)/2; $count++ if $count%2;
+my $count=($H{clm}+2-0x20)/2; $count++ if $count%2;
 $res[3]{data}=object_block(3,\%chunks,$count);
 
 # ---- application block with icon moniker list (resource 4) ----

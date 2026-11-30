@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; GeoMaler 0.5 - Bitmap-Malprogramm fuer GeoWorks Ensemble 1.2 (Kernel 1.28)
+; GeoMaler 0.6 - Bitmap-Malprogramm fuer GeoWorks Ensemble 1.2 (Kernel 1.28)
 ; 8086, NASM, SDK pcgeos-1-sdk-v2 (ensemble12). Idee nach dem Symbol-Editor:
 ; links Palette und Werkzeuge, rechts die vergroesserte Leinwand (Lupe) und
 ; daneben das Bild in Originalgroesse.
@@ -38,7 +38,7 @@
 %define V_SY      0xCA
 %define V_VW      0xCC      ; window size in pixels
 %define V_VH      0xCE
-%define V_MODE    0xD0      ; 0 paint, 1 file list, 2 name entry, 3 help, 4 info, 5 save question
+%define V_MODE    0xD0      ; 0 paint, 1 file list, 2 name entry, 4 info, 5 save question
 %define V_TOOL    0xD2      ; T_PEN .. T_PIP
 %define V_COL     0xD4      ; current colour index
 %define V_DOWN    0xD6      ; 1 while painting with the pen
@@ -164,9 +164,10 @@
 %define S_B2      (L_VARS+144)
 %define S_Y       (L_VARS+146)
 %define S_N       (L_VARS+148)
-%define H_BTN     (L_VARS+150)  ; help: top of the button row
-%define H_SBX     (L_VARS+152)  ; help: scroll bar left
-%define H_BOT     (L_VARS+154)  ; help: bottom of the text
+%define H_BTN     (L_VARS+150)  ; top of the button row (save question)
+%define L_LCLK    (L_VARS+152)  ; file list: row+1 of the last click (double click)
+%define L_LTIM    (L_VARS+154)  ; file list: BIOS tick of the last click
+%define DCLK_T    9             ; double click: at most 9 ticks (about 0.5 s)
 %define L_PEND    (L_VARS+160)  ; action waiting for the save question: 1 new, 2 open
 %define L_PSIZE   (L_VARS+162)  ; brush size index pen / line, eraser
 %define L_ESIZE   (L_VARS+164)
@@ -241,7 +242,6 @@ G1_METHOD 0x0c00, menu_new
 G1_METHOD 0x0c01, menu_open
 G1_METHOD 0x0c02, menu_save
 G1_METHOD 0x0c03, menu_saveas
-G1_METHOD 0x0c04, menu_help
 G1_METHOD 0x0c05, menu_info
 G1_METHOD 0x0c06, menu_grid
 G1_METHOD 0x0c07, menu_fit
@@ -637,11 +637,6 @@ paint:
  call paint_ask
  jmp .bar
 .o35:
- cmp ax,3
- jne .o4
- call paint_help
- jmp .bar
-.o4:
  call paint_text
 .bar:
  call draw_status
@@ -1362,11 +1357,6 @@ start_select:
  jne .nl
  jmp .list
 .nl:
- cmp ax,3
- jne .n5
- call help_click
- jmp .done
-.n5:
  cmp ax,5
  jne .ni
  call ask_click
@@ -1496,12 +1486,42 @@ start_select:
  add ax,[V_LTOP]
  cmp ax,[V_NROW]
  jae .done
- mov [V_LSEL],ax
+ ; a single click only selects (one can move around in the list),
+ ; a double click (second click on the same row within DCLK_T BIOS
+ ; ticks) opens it
+ call bios_ticks
+ mov es,[V_LSEG]
+ mov bx,ax
+ inc bx
+ xchg dx,[es:L_LTIM]
+ cmp ax,[V_LSEL]
+ jne .sel
+ cmp bx,[es:L_LCLK]
+ jne .sel
+ neg dx
+ add dx,[es:L_LTIM]
+ cmp dx,DCLK_T
+ ja .sel
+ mov word [es:L_LCLK],0
  call open_selected
+ call repaint
+ jmp .done
+.sel:
+ mov [es:L_LCLK],bx
+ mov [V_LSEL],ax
  call repaint
 .done:
  mov ax,MRF_PROCESSED
  jmp vis_ret
+
+; BIOS timer ticks (0040:006C, 18.2 per second) -> DX; keeps the rest
+bios_ticks:
+ push es
+ xor dx,dx
+ mov es,dx
+ mov dx,[es:0x046c]
+ pop es
+ ret
 
 ; pen: painting colour, 1 pixel; eraser: background colour, 3 x 3
 pen_colour:
@@ -1909,11 +1929,6 @@ kbd_char:
  call ask_key
  jmp .done
 .k45:
- cmp ax,3
- jne .k5
- call help_key
- jmp .redraw
-.k5:
  mov word [V_MODE],0              ; info: any key returns
  jmp .redraw
 ; ---- name entry ----
@@ -2014,13 +2029,16 @@ kbd_char:
  cmp word [V_LSEL],0
  je .done
  dec word [V_LSEL]
- jmp .redraw
+ jmp .lmoved
 .ldown:
  mov ax,[V_LSEL]
  inc ax
  cmp ax,[V_NROW]
  jae .done
  mov [V_LSEL],ax
+.lmoved:
+ mov es,[V_LSEG]                  ; moved by key: the next click is a first click
+ mov word [es:L_LCLK],0
  jmp .redraw
 ; ---- painting ----
 .paintkeys:
@@ -2353,10 +2371,6 @@ menu_saveas:
 .r:
  retf
 
-menu_help:
- mov word [V_LTOP],0
- mov ax,3
- jmp short show_text
 menu_info:
  mov ax,4
 show_text:
@@ -2525,7 +2539,7 @@ s_sa_d: db 'Ordner:',0
 s_sa_n: db 'Name:',0
 s_sa_h: db 'Buchstaben, Ziffern, _ und -   Eingabe speichert, Esc bricht ab',0
 
-; help / info page
+; info page
 paint_text:
  mov al,15
  call set_area
@@ -2581,7 +2595,7 @@ paint_text:
 ; GEOS character set: 0x9F u, 0x8A a, 0x9A o, 0x85 O umlaut, 0xA7 sz
 t_info:
  db 18,'GeoMaler',0
- db 12,'Version 0.5 f',0x9f,'r GeoWorks Ensemble 1.2',0
+ db 12,'Version 0.6 f',0x9f,'r GeoWorks Ensemble 1.2',0
  db 10,' ',0
  db 11,'Bitmap-Malprogramm mit 256 Farben (Palette frei einstellbar),',0
  db 11,'Lupe bis 16fach und Bild in Originalgr',0x9a,0xa7,'e daneben.',0
@@ -3632,6 +3646,6 @@ k_list:   db '64K',0,'32K',0,'65536',0,'32768',0,'TRUECOLOR',0,'16M',0,'-BIT RGB
 
 %include "filelist.inc"
 %include "tools.inc"
-%include "help.inc"
+%include "buttons.inc"
 %include "extra.inc"
 G1_FINISH

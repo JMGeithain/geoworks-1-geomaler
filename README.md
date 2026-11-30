@@ -54,7 +54,7 @@ Anleitung: [`dist/LIESMICH.TXT`](dist/LIESMICH.TXT). Zum Ausprobieren:
   Speichern unter; Strg+N/O/S. Bei geändertem Bild fragt GeoMaler vor Neu und
   Öffnen. Wird GeoMaler mit ungespeichertem Bild verlassen, legt es
   `STATE\GMRETTE.PCX` an und zeigt das Bild beim nächsten Start wieder.
-- **Hilfe** im Stil der GeoWorks-Hilfen (Seite hoch/runter, Bildlaufleiste).
+- **Hilfe** als echtes GeoWorks-Hilfefenster wie in GeoZeit (Textobjekt mit Bildlaufleiste, Seite hoch/runter, Schließen).
 
 ## Technik
 
@@ -79,9 +79,9 @@ SDK=/pfad/zu/pcgeos-1-sdk-v2 ./build.sh test   # + Emulatortest (Python, unicorn
 
 | Ordner | Inhalt |
 |---|---|
-| `app/` | Quelltext: `geomaler.nasm` (Hauptprogramm), `tools.inc` (Zeichnen, Formen, Leiste), `extra.inc` (Strichstärke, Rückfrage, Rettungskopie), `help.inc`, `filelist.inc` |
+| `app/` | Quelltext: `geomaler.nasm` (Hauptprogramm), `tools.inc` (Zeichnen, Formen, Leiste), `extra.inc` (Strichstärke, Rückfrage, Rettungskopie), `buttons.inc`, `filelist.inc` |
 | `icon/` | Programmsymbol und `postbuild.pl` (Menüs, Vis-Klasse, Objektblock, Symbol) |
-| `tools/` | Erzeugen von Werkzeugsymbolen (`gen_icons.py`) und Hilfetext (`help_de.txt`) |
+| `tools/` | Erzeugen von Werkzeugsymbolen (`gen_icons.py`) und Hilfetext (`help_de.txt` → `gen_helptext.py`) |
 | `test/` | 8086-Emulatortest mit Kernel-Attrappen (132 Prüfungen) |
 | `dist/` | fertige `GEOMALER.GEO` und `LIESMICH.TXT` |
 

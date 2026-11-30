@@ -1,4 +1,4 @@
-GEOMALER 0.5 - Bitmap-Malprogramm fuer GeoWorks 1 (Ensemble 1.2 / 1.28)
+GEOMALER 0.6 - Bitmap-Malprogramm fuer GeoWorks 1 (Ensemble 1.2 / 1.28)
 =========================================================================
 
 INSTALLATION
@@ -43,10 +43,11 @@ BEDIENUNG
   e            Echtfarben ein / aus
 
   Datei: Neu (320 x 200, weiss), Oeffnen (Liste der PCX-Dateien,
-  beginnt in DOCUMENT), Speichern, Speichern unter (Name eintippen,
+  beginnt in DOCUMENT; Klick waehlt, Doppelklick oeffnet), Speichern, Speichern unter (Name eintippen,
   Eingabe speichert), Info.
-  Hilfe: Hilfeseite mit Seite hoch / Seite runter / Schliessen und
-  Bildlaufleiste (auch Pfeiltasten, Leertaste, Esc).
+  Hilfe: Hilfe zu GeoMaler oeffnet ein eigenes GeoWorks-Hilfefenster
+  (wie in GeoZeit) mit Bildlaufleiste und den Knoepfen Seite hoch,
+  Seite runter und Schliessen.
 
 DATEIFORMAT
   PCX mit 256 Farben (8 Bit, 1 Ebene, RLE, Palette am Ende). Das lesen
@@ -58,6 +59,17 @@ FARBEN
   Farben genau an (24-Bit-Zeilen). Mit 16-Farben-Treibern rundet
   GeoWorks jede Farbe auf die naechste der 16 Farben. Erkannt wird das
   ueber GEOS.INI, Abschnitt [screen 0], Zeile device; Taste e schaltet um.
+
+AENDERUNGEN 0.6
+  - Die Hilfe ist jetzt ein echtes GeoWorks-Hilfefenster wie in GeoZeit:
+    ein Dialog mit Textobjekt (Berkeley, blaue Ueberschriften,
+    Aufzaehlungen mit Einzug), eigener Bildlaufleiste und den Knoepfen
+    Seite hoch / Seite runter / Schliessen. Das Fenster laesst sich
+    verschieben und neben dem Bild offen halten.
+  - Dateiliste beim Oeffnen: ein Klick waehlt nur aus (auch mit den
+    Pfeiltasten), geoeffnet wird mit einem echten Doppelklick (zweiter
+    Klick auf dieselbe Zeile innerhalb einer halben Sekunde) oder mit
+    der Eingabetaste.
 
 AENDERUNGEN 0.5
   - Eigene Vis-Klasse mit Mausgriff (wie Kindermaler und GWTEST, siehe
@@ -99,10 +111,9 @@ GRENZEN (0.3)
   - Bildgroesse fest 320 x 200 bei "Neu", hoechstens 64000 Punkte.
   - Keine Abfrage beim Verlassen, ob gespeichert werden soll.
   - Noch kein Text, keine Auswahl / Ausschnitte kopieren.
-  - Die Hilfe ist eine Seite im Programmfenster, kein eigenes Fenster.
 
 ENTWICKLUNG
   Assembler (NASM, 8086) mit dem SDK pcgeos-1-sdk-v2.
-  Symbole: tools/gen_icons.py, Hilfetext: tools/help_de.txt
+  Symbole: tools/gen_icons.py, Hilfetext: tools/help_de.txt -> tools/gen_helptext.py
   Bauen:  SDK=/pfad/zu/pcgeos-1-sdk-v2 ./build.sh
   Mit Emulator-Test (python3 mit unicorn und pillow):  ./build.sh test
