@@ -1,15 +1,16 @@
-# GeoMaler Hilfe. Zeilen: "H " Ueberschrift, "T " Text, "B " Aufzaehlung,
-# "S " fette Zeile, leere Zeile = Abstand. Von Hand umbrochen (~80 Zeichen).
-H Übersicht
-T GeoMaler ist ein Malprogramm für Bilder mit 256 Farben. Links sind die Werkzeuge,
-T daneben die Farbpalette und die beiden Farbfelder. In der Mitte steht das Bild,
-T vergrößert durch die Lupe, rechts daneben in Originalgröße.
+# GeoMaler Hilfe -> echtes Hilfefenster (tools/gen_helptext.py).
+# Zeilen: "H " Ueberschrift, "T " Text, "B " Aufzaehlung, "C " Fortsetzung
+# einer Aufzaehlung, "S " hervorgehobene Zeile, leere Zeile = Absatzende.
+# Das Textobjekt bricht die Zeilen selbst um.
+S Zum Blättern in dieser Hilfe…
+B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster.
 
-S Zum Blättern in dieser Hilfe...
-B Die Knöpfe Seite hoch und Seite runter unten im Fenster benutzen, auf die
-B Bildlaufleiste rechts klicken oder die Pfeiltasten drücken.
+H ÜBERSICHT
+T GeoMaler ist ein Malprogramm für Bilder mit 256 Farben. Links sind die
+T Werkzeuge, daneben die Farbpalette und die beiden Farbfelder. In der Mitte
+T steht das Bild, vergrößert durch die Lupe, rechts daneben in Originalgröße.
 
-H Werkzeuge
+H WERKZEUGE
 T Ein Werkzeug wird in der Leiste ganz links angeklickt oder mit seiner Taste gewählt.
 B Stift (S): malt mit gedrückter Maustaste in der Malfarbe.
 B Linie (L): Anfang anklicken, mit gedrückter Taste zum Ende ziehen.
@@ -22,52 +23,55 @@ B Pipette (P): nimmt die Farbe aus dem Bild, danach ist wieder der Stift gewähl
 T Beim Ziehen von Linien, Ellipsen und Rechtecken zeigt GeoMaler eine Vorschau.
 T Gezeichnet wird erst beim Loslassen der Maustaste.
 
-H Farben
-T Unter der Palette stehen zwei Farbfelder: die Malfarbe und die Hintergrundfarbe.
-T Ein Klick auf ein Farbfeld macht es aktiv (dicker Rahmen). Ein Klick in die
-T Palette gibt dem aktiven Feld die angeklickte Farbe.
+H FARBEN
+T Unter der Palette stehen zwei Farbfelder: die Malfarbe und die
+T Hintergrundfarbe. Ein Klick auf ein Farbfeld macht es aktiv (dicker Rahmen).
+T Ein Klick in die Palette gibt dem aktiven Feld die angeklickte Farbe.
 B Komma und Punkt: vorige / nächste Farbe für das aktive Feld.
 B r R, g G, b B: Rot, Grün oder Blau der aktiven Farbe um 16 weniger / mehr.
-T Jede der 256 Farben lässt sich so frei einstellen. Die Palette wird mit dem Bild
-T gespeichert. Mit 64K-Bildschirmtreibern erscheinen alle Farben genau, mit
-T 16-Farben-Treibern rundet GeoWorks auf die nächste der 16 Farben.
+T Jede der 256 Farben lässt sich so frei einstellen. Die Palette wird mit dem
+T Bild gespeichert. Mit 64K-Bildschirmtreibern erscheinen alle Farben genau,
+T mit 16-Farben-Treibern rundet GeoWorks auf die nächste der 16 Farben.
 
-H Lupe, Raster und Bildausschnitt
-T Das Malfeld füllt das Fenster aus, auch mit Zwischenstufen wie 1,8fach: Ein größeres
-T Fenster zeigt das Bild größer, es bleiben aber dieselben Bildpunkte.
-B Plus und Minus: Lupe 1-, 1,5-, 2-, 3-, 4-, 6-, 8-, 12-, 16-, 24- oder 32fach von
-B Hand, die Anpassung ist dann aus.
+H LUPE, RASTER UND BILDAUSSCHNITT
+T Das Malfeld füllt das Fenster aus, auch mit Zwischenstufen wie 1,8fach: Ein
+T größeres Fenster zeigt das Bild größer, es bleiben aber dieselben Bildpunkte.
+B Plus und Minus: Lupe 1-, 1,5-, 2-, 3-, 4-, 6-, 8-, 12-, 16-, 24- oder 32fach
+C von Hand, die Anpassung ist dann aus.
 B Ansicht / Ans Fenster anpassen oder Taste A: wieder an das Fenster anpassen.
 B Ansicht / Raster ein/aus oder Taste #: feines Raster zwischen den Punkten. Es
-B erscheint ab 3facher Lupe; bei kleinerer Lupe stellt GeoMaler sie auf 3fach.
+C erscheint ab 3facher Lupe; bei kleinerer Lupe stellt GeoMaler sie auf 3fach.
 B Pfeiltasten oder das Werkzeug Hand: Bildausschnitt verschieben.
 
-H Strichstärke
-T Unter den Hinweisen stehen fünf Knöpfe für die Strichstärke (1, 2, 3, 5 und 8 Punkte),
-T ebenso die Tasten 1 bis 5 oder < und >. Stift und Linie haben eine gemeinsame Stärke,
-T der Radierer seine eigene.
+H STRICHSTÄRKE
+T Unter den Hinweisen stehen fünf Knöpfe für die Strichstärke (1, 2, 3, 5 und
+T 8 Punkte), ebenso die Tasten 1 bis 5 oder < und >. Stift und Linie haben eine
+T gemeinsame Stärke, der Radierer seine eigene.
+T Die Lage des Punktes unter der Maus steht rechts in der Statuszeile,
+T zum Beispiel Punkt 12,34.
 
-H Die Maus über dem Bild
-T Die Lage des Punktes unter der Maus steht rechts in der Statuszeile, z. B. Punkt 12,34.
+H RÜCKGÄNGIG
+T Bearbeiten / Rückgängig, Taste U oder Strg+Z nimmt den letzten Strich, die
+T letzte Form oder das letzte Füllen zurück. Noch einmal U stellt es wieder her.
 
-H Rückgängig
-T Bearbeiten / Rückgängig, Taste U oder Strg+Z nimmt den letzten Strich, die letzte
-T Form oder das letzte Füllen zurück.
-T Noch einmal U stellt es wieder her.
-
-H Dateien
+H DATEIEN
 B Datei / Neu: neues weißes Bild mit 320 x 200 Punkten.
 B Datei / Öffnen: zeigt die PCX-Dateien, zuerst im Ordner DOCUMENT. Ein Klick
-B oder die Eingabetaste öffnet, [..] oder die Rücktaste geht einen Ordner höher.
+C wählt eine Datei oder einen Ordner nur aus, ebenso die Pfeiltasten. Ein
+C Doppelklick oder die Eingabetaste öffnet, [..] oder die Rücktaste geht
+C einen Ordner höher.
 B Datei / Speichern unter: Namen eintippen (bis 8 Zeichen), Eingabetaste speichert.
-T Gespeichert wird im Format PCX mit 256 Farben, das fast alle Bildprogramme lesen.
-T Geöffnet werden PCX-Dateien mit 256 Farben bis 64000 Punkte (z. B. 320 x 200).
+B Ein Doppelklick auf eine PCX-Datei im Dateimanager öffnet sie in GeoMaler.
+T Gespeichert wird im Format PCX mit 256 Farben, das fast alle Bildprogramme
+T lesen. Geöffnet werden PCX-Dateien mit 256 Farben bis 64000 Punkte
+T (zum Beispiel 320 x 200).
 
-T Ist das Bild geändert, fragt GeoMaler bei Neu und Öffnen, ob es vorher gespeichert
-T werden soll. Wird GeoMaler mit einem ungespeicherten Bild verlassen, legt es eine
-T Rettungskopie an (STATE\GMRETTE.PCX) und zeigt das Bild beim nächsten Start wieder.
+T Ist das Bild geändert, fragt GeoMaler bei Neu und Öffnen, ob es vorher
+T gespeichert werden soll. Wird GeoMaler mit einem ungespeicherten Bild
+T verlassen, legt es eine Rettungskopie an (STATE\GMRETTE.PCX) und zeigt das
+T Bild beim nächsten Start wieder.
 
-H Tasten
+H TASTEN
 B Strg+N neu, Strg+O öffnen, Strg+S speichern, Strg+Z rückgängig
 B 1 bis 5 Strichstärke, < und > dünner / dicker
 B S Stift, L Linie, K Ellipse, Q Rechteck, F Füllen, X Radierer, H Hand, P Pipette

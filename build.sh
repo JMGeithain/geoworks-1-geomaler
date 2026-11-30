@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 HERE=$(pwd)
 SDK=${SDK:-$HERE/../pcgeos-1-sdk-v2}
 export SDK
-python3 tools/gen_icons.py >/dev/null && python3 tools/gen_help.py >/dev/null
+python3 tools/gen_icons.py >/dev/null && python3 tools/gen_helptext.py 72 76 >/dev/null
 (cd icon && python3 make_icon.py >/dev/null && python3 build_monikers.py >/dev/null)
 (cd "$SDK" && perl sdk.pl build --project "$HERE/app" >/dev/null)
 mkdir -p out

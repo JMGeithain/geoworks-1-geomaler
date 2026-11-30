@@ -2,6 +2,7 @@ import os, random, shutil, struct
 from PIL import Image
 from emu import Geos, DG
 
+LSEL, LIST_Y = 0xE2, 18 + 52
 V = dict(WIN=0xB2, INIT=0xB4, LSEG=0xB6, ISEG=0xBA, USEG=0xBE, W=0xC2, H=0xC4, ZOOM=0xC6, SX=0xC8, SY=0xCA,
          VW=0xCC, VH=0xCE, MODE=0xD0, TOOL=0xD2, COL=0xD4, DOWN=0xD6, TC=0xDC, DIRTY=0xDE, HASNAME=0xEC,
          MSG=0xEE, UNDO=0xF0, BG=0xF6, ACT=0xF8, LTOP=0xE4, NENT=0xE8, NROW=0xE6)
@@ -236,24 +237,13 @@ g.call('mouse_ptr', far=True, cx=600 - 80, dx=300 - 40, bp=0x8104)
 g.call('end_select', far=True)
 check((g.v(V['SX']), g.v(V['SY'])) == (50, 35), 'Hand verschiebt den Ausschnitt (40,30 -> 50,35)')
 check(len(pts(g, 15)) == 64000, 'Hand veraendert das Bild nicht')
-# help
+# help: real GeoWorks help window (dialog with text object) in the GEO
 g.setv(V['ZOOM'], 2 * 8)
-g.call('menu_help', far=True)
-check(g.v(V['MODE']) == 3 and g.v(V['NENT']) > 40 and 0 < g.v(V['NROW']) < g.v(V['NENT']), 'Hilfe: %d Zeilen, %d sichtbar' % (g.v(V['NENT']), g.v(V['NROW'])))
-vis = g.v(V['NROW'])
-btn_y = g.vh - 22 - 12 + 5
-g.call('start_select', far=True, cx=(g.vw - 116) // 2 + 20, dx=btn_y)
-check(0 < g.v(V['LTOP']) <= vis - 1, 'Seite runter blaettert %d Zeilen' % g.v(V['LTOP']))
-g.call('start_select', far=True, cx=40, dx=btn_y)
-check(g.v(V['LTOP']) == 0, 'Seite hoch')
-key(g, 0x91, 0xff); key(g, 0x91, 0xff)
-check(g.v(V['LTOP']) == 2, 'Pfeil runter in der Hilfe')
-g.call('start_select', far=True, cx=g.vw - 8 - 9, dx=44 + 5)
-check(g.v(V['LTOP']) == 0, 'Pfeil oben in der Bildlaufleiste')
-for _ in range(10): key(g, ' ')
-check(g.v(V['LTOP']) + g.v(V['NROW']) == g.v(V['NENT']), 'Ende der Hilfe: letzte Zeile sichtbar, kein Ueberlauf')
-g.call('start_select', far=True, cx=g.vw - 116 - 20 + 30, dx=btn_y)
-check(g.v(V['MODE']) == 0, 'Schliessen fuehrt zurueck zum Bild')
+geo = open('../out/GEOMALER.GEO', 'rb').read()
+txt = open('../out/help_txt.bin', 'rb').read()
+check(txt in geo and len(txt) > 3000 and b'GeoMaler \xd0 Hilfe' in txt, 'Hilfetext im Hilfefenster (%d Zeichen)' % len(txt))
+check(all(m in geo for m in (b'Hilfe zu GeoMaler', b'Seite hoch', b'Seite runter', b'Schlie\xa7en')), 'Hilfefenster mit Knoepfen')
+check(b'menu_help' not in open('../app/geomaler.nasm', 'rb').read(), 'keine selbst gezeichnete Hilfe mehr')
 
 # ---------------------------------------------------------------- 0.3
 # crash of 0.2: unhandled key after a message in the status bar
@@ -347,6 +337,29 @@ check(g.v(V['MODE']) == 2, 'Speichern ohne Namen: Namenseingabe')
 for ch in 'NEU1': key(g, ch)
 key(g, 0x0d)
 check(os.path.exists(os.path.join(D, '_GEOWORKS_WORLD_DOCUMENT_NEU1.PCX')) and g.v(V['MODE']) == 1, 'Gespeichert, danach geht die Dateiliste auf')
+# file list: one click selects, a double click (second click on the same row) opens
+n = g.v(V['NROW']); last = n - 1
+rowy = lambda r: LIST_Y + (r - g.v(V['LTOP'])) * 16 + 4
+g.call('start_select', far=True, cx=60, dx=rowy(last))
+check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: ein Klick waehlt nur aus (Zeile %d von %d)' % (last, n))
+key(g, 0x90)
+check(g.v(V['MODE']) == 1, 'Dateiliste: Pfeil hoch nach dem Klick oeffnet nichts')
+ticks = lambda t: g.wr(0, 0x46c, t.to_bytes(2, 'little'))
+ticks(100)
+g.call('start_select', far=True, cx=60, dx=rowy(last))
+ticks(130)
+g.call('start_select', far=True, cx=60, dx=rowy(last))
+check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: zwei langsame Klicks (1,6 s) oeffnen nicht')
+ticks(0xfffe)
+key(g, 0x90)
+g.call('start_select', far=True, cx=60, dx=rowy(last))
+check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: nach Pfeiltaste zaehlt der Klick als erster Klick')
+ticks(7)
+d0 = g.cstr(g.v(V['LSEG']), 128)
+g.call('start_select', far=True, cx=60, dx=rowy(last))
+d1 = g.cstr(g.v(V['LSEG']), 128)
+check(g.v(V['MODE']) == 0 or d1 != d0, 'Dateiliste: Doppelklick oeffnet (auch ueber den Zaehlerueberlauf): %s -> %s' % (d0, d1))
+g.call('menu_new', far=True)
 g.setv(V['MODE'], 0)
 g.call('menu_new', far=True)
 check(g.v(V['MODE']) == 0 and g.v(V['DIRTY']) == 0, 'Unveraendertes Bild: Neu ohne Frage')
