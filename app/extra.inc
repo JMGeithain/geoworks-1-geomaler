@@ -372,8 +372,8 @@ ask_save:
  mov word [es:L_PEND],0
  jmp repaint
 .name:
- call start_saveas                ; do_saveas carries out L_PEND
- jmp repaint
+ call repaint
+ jmp save_dialog                  ; fs_action carries out L_PEND
 ask_discard:
  mov word [V_MODE],0
  jmp do_pending

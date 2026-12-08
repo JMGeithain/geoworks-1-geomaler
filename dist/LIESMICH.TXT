@@ -1,4 +1,4 @@
-GEOMALER 0.6 - Bitmap-Malprogramm fuer GeoWorks 1 (Ensemble 1.2 / 1.28)
+GEOMALER 1.0 - Bitmap-Malprogramm fuer GeoWorks 1 (Ensemble 1.2 / 1.28)
 =========================================================================
 
 INSTALLATION
@@ -22,7 +22,7 @@ BEDIENUNG
   Werkzeuge (Taste):  Stift (S), Linie (L), Ellipse (K), gefuellte
   Ellipse (Umschalt+K), Rechteck (Q), gefuelltes Rechteck (Umschalt+Q),
   Fuellen (F), Radierer (X, malt mit der Hintergrundfarbe), Hand (H,
-  Ausschnitt verschieben), Pipette (P).
+  Ausschnitt verschieben), Pipette (P), Markieren (M).
   Linie, Ellipse und Rechteck zeigen beim Ziehen eine Vorschau.
 
   Farbfelder: Klick auf ein Feld macht es aktiv (dicker Rahmen), ein
@@ -30,7 +30,7 @@ BEDIENUNG
 
   Das Malfeld fuellt das Fenster aus, auch mit Zwischenstufen wie
   1,8fach (das Bild behaelt seine Punkte). Menue Ansicht:
-    Raster ein/aus (Taste #)    feines Raster ab 3facher Lupe
+    Raster ein/aus (Taste #)    Linie alle 10 Punkte, dunkler alle 50
     Ans Fenster anpassen (A)    Anpassung wieder einschalten
   + / -        Lupe 1 bis 32fach von Hand (Anpassung aus)
   1 bis 5      Strichstaerke 1, 2, 3, 5, 8 Punkte (auch Knoepfe links,
@@ -42,12 +42,15 @@ BEDIENUNG
   U            Rueckgaengig (noch einmal U: wiederholen)
   e            Echtfarben ein / aus
 
-  Datei: Neu (320 x 200, weiss), Oeffnen (Liste der PCX-Dateien,
-  beginnt in DOCUMENT; Klick waehlt, Doppelklick oeffnet), Speichern, Speichern unter (Name eintippen,
-  Eingabe speichert), Info.
+  Datei: Neu (320 x 200, weiss), Oeffnen... und Speichern unter... mit
+  der Dateiauswahl von GeoWorks (beim ersten Mal in GEOWORKS\DOCUMENT,
+  danach im Ordner des Bildes), Speichern, Info ueber GeoMaler (OK oder
+  Esc schliesst).
+  Bearbeiten: Rueckgaengig, Ausschneiden, Kopieren, Einfuegen, Alles
+  markieren.
   Hilfe: Hilfe zu GeoMaler oeffnet ein eigenes GeoWorks-Hilfefenster
   (wie in GeoZeit) mit Bildlaufleiste und den Knoepfen Seite hoch,
-  Seite runter und Schliessen.
+  Seite runter und Schliessen (auch Esc).
 
 DATEIFORMAT
   PCX mit 256 Farben (8 Bit, 1 Ebene, RLE, Palette am Ende). Das lesen
@@ -59,6 +62,33 @@ FARBEN
   Farben genau an (24-Bit-Zeilen). Mit 16-Farben-Treibern rundet
   GeoWorks jede Farbe auf die naechste der 16 Farben. Erkannt wird das
   ueber GEOS.INI, Abschnitt [screen 0], Zeile device; Taste e schaltet um.
+
+AENDERUNGEN 1.0
+  - Groberes Raster zur Orientierung: eine Linie alle 10 Punkte, eine
+    dunklere alle 50, bei jeder Lupe (vorher um jeden Punkt ab 3fach).
+  - Absturz "bad handle" nach dem Markieren behoben.
+  - Die Frage vor Neu / Oeffnen bei geaendertem Bild ist jetzt die
+    GeoWorks-eigene (UserStandardDialog, wie in GeoWrite: Fragezeichen,
+    Ja / Nein / Abbruch).
+  - Die Zwischenablage nimmt die Palette mit: in ein neues Bild
+    eingefuegt gilt diese Palette, sonst die naechstliegenden Farben des
+    Bildes (vorher erschienen die Farben vertauscht).
+  - Oeffnen und Speichern unter mit den echten Dateidialogen von GeoWorks
+    (GenFileSelector wie im PDF-Betrachter und im Font-Installer) statt
+    der eigenen Dateiliste und Namenseingabe. Start in GEOWORKS\DOCUMENT.
+    Im Speichern-Dialog uebernimmt ein Doppelklick auf ein vorhandenes
+    Bild dessen Namen.
+
+AENDERUNGEN 0.7
+  - Werkzeug Markieren (Taste M) und im Menue Bearbeiten: Ausschneiden
+    (Strg+X), Kopieren (Strg+C), Einfuegen (Strg+V), Alles markieren
+    (Strg+A). Eingefuegtes laesst sich mit der Maus verschieben. Die
+    Zwischenablage gehoert zu GeoMaler (die GeoWorks-1-Zwischenablage
+    kennt bisher nur Text) und bleibt erhalten, solange GeoMaler laeuft.
+  - Info ueber GeoMaler: neues Info-Fenster wie in GeoZeit und der
+    Zeichensatz Tabelle (zentriert, JME-Logo, OK oder Esc schliesst).
+  - Die Hilfe schliesst auch mit Esc.
+  - Startgroesse passend zum Inhalt (Fenster niedriger, 640 x 320).
 
 AENDERUNGEN 0.6
   - Die Hilfe ist jetzt ein echtes GeoWorks-Hilfefenster wie in GeoZeit:

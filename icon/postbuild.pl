@@ -19,9 +19,9 @@ sub moniker {my ($text,$mn)=@_; pack('vvCC',1,0,0,$mn//0xff).$text."\0"}
 my $g=from_bytes(slurp($in),$in);
 my @res=map {{data=>$_->{data},flags=>$_->{flags},relocations=>[map {[$_->{info},$_->{extra},$_->{offset}]} @{$_->{relocations}}]}} @{$g->{resources}};
 die "expected the 5 ensemble12 resources\n" unless @res==5;
-# the method table (0x52 + 6 per method) must end before the Vis variables at 0x9A
+# the method table (0x52 + 6 per method) must end before the variables at 0xB2
 my $nm=ord(substr($res[1]{data},0x46,1));
-die "too many methods ($nm): method table would overlap the variables at 0x9A\n" if 0x52+6*$nm>0x9A;
+die "too many methods ($nm): method table would overlap the variables at 0xB2\n" if 0x52+6*$nm>0xB2;
 
 # ---- own Vis class (subclass of VisContentClass = UI export A3h), as in
 # GWTEST after KIDSDRAW.GEO: superclass, 4, method count, instance size 56h,
@@ -59,7 +59,7 @@ die "interface block differs from the SDK build - layout assumption broken\n" un
 # ---- menus ----  GEOS 1 character set: 0x85 = O-umlaut
 my %chunks=($primary_h=>[$primary,3],$title_h=>[text_moniker($title),2]);
 my ($fm,$fm_m,$fm_hints)=(0x2a,0x2c,0x2e);
-my @items=(['Neu',0x0c00],["\x85ffnen",0x0c01],['Speichern',0x0c02],['Speichern unter',0x0c03],['Info',0x0c05]);
+my @items=(['Neu',0x0c00],["\x85ffnen\xc9",0x0c01],['Speichern',0x0c02],["Speichern unter\xc9",0x0c03],["Info \x9fber GeoMaler",0x0c05]);
 # menu "Ansicht": raster, fit to the window
 my @vitems=(['Raster ein/aus',0x0c06],['Ans Fenster anpassen',0x0c07]);
 # menu "Bearbeiten": undo
@@ -73,13 +73,13 @@ $chunks{$fm}=[base(80,sibling=>[$em,SAME_BLOCK],child=>[0x30,SAME_BLOCK],hints=>
 $chunks{$fm_m}=["\0",2]; $chunks{$fm_hints}=[pack('v8',0x4005,4,0x4047,4,0x4006,4,0x4007,4),2];
 for my $i (0..$#items) {
   my ($label,$msg)=@{$items[$i]}; my $th=0x30+4*$i; my $mh=$th+2;
-  my $sib=$i<$#items ? [$th+4,SAME_BLOCK] : [$fm|1,SAME_BLOCK];
+  my $sib=$i<$#items ? [$th+4,SAME_BLOCK] : [0,SAME_BLOCK];   # last: the info group
   $chunks{$th}=[base(68,sibling=>$sib,moniker=>$mh,states=>0xc004).pack('vvv',0,0x1000,$msg),7];   # output = own process
   $chunks{$mh}=[moniker($label,0),2];
 }
 $chunks{$em}=[base(80,sibling=>[$vm,SAME_BLOCK],child=>[$et,SAME_BLOCK],moniker=>$em_m,hints=>$em_hints).pack('C',2),3];
 $chunks{$em_m}=[moniker('Bearbeiten',0),2]; $chunks{$em_hints}=[pack('vv',0x4005,4),2];
-$chunks{$et}=[base(68,sibling=>[$em|1,SAME_BLOCK],moniker=>$et_m,states=>0xc004).pack('vvv',0,0x1000,0x0c08),7];
+$chunks{$et}=[base(68,sibling=>[0,SAME_BLOCK],moniker=>$et_m,states=>0xc004).pack('vvv',0,0x1000,0x0c08),7];
 $chunks{$et_m}=[moniker("R\x9fckg\x8angig  (U)",0),2];
 $chunks{$vm}=[base(80,sibling=>[$hm,SAME_BLOCK],child=>[$vt0,SAME_BLOCK],moniker=>$vm_m,hints=>$vm_hints).pack('C',2),3];
 $chunks{$vm_m}=[moniker('Ansicht',0),2]; $chunks{$vm_hints}=[pack('vv',0x4005,4),2];
@@ -94,7 +94,7 @@ $chunks{$hm_m}=[moniker('Hilfe',0),2]; $chunks{$hm_hints}=[pack('vv',0x4005,4),2
 # real help window as in GeoZeit (AMATEUR.GEO): the menu item is a dialog
 # (GenInteraction 0x42) with a GenTextDisplay and a bar of buttons
 my %H; { my $c=$vh+2; $H{$_}=($c+=2)-2 for qw(dlgh text texth txt crun cel prun pel bar barh up upm dn dnm cl clm); }
-die "gen_helptext chunk numbers differ\n" unless $H{cel}==0x72 && $H{pel}==0x76;
+die sprintf("gen_helptext chunk numbers differ: build.sh must call gen_helptext.py %x %x\n",$H{cel},$H{pel}) unless $H{cel}==0x72 && $H{pel}==0x76;
 $chunks{$ht}=[base(80,sibling=>[$hm|1,SAME_BLOCK],child=>[$H{text},SAME_BLOCK],moniker=>$ht_m,hints=>$H{dlgh}).pack('C',0x42),3];
 $chunks{$ht_m}=[moniker('Hilfe zu GeoMaler',0),2];
 $chunks{$H{dlgh}}=[pack('v8',0x4041,0x10,0x10c7,0x1081,0,0,0x8300,0x8300),2];
@@ -107,15 +107,109 @@ $chunks{$H{up}}=[base(68,sibling=>[$H{dn},SAME_BLOCK],moniker=>$H{upm}).pack('vv
 $chunks{$H{upm}}=[moniker('Seite hoch',0xff),2];
 $chunks{$H{dn}}=[base(68,sibling=>[$H{cl},SAME_BLOCK],moniker=>$H{dnm}).pack('vvv',$H{text},SAME_BLOCK,0x226c),3];
 $chunks{$H{dnm}}=[moniker('Seite runter',0xff),2];
-$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},states=>0xc080).pack('vvv',0,0,0),3];
-$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xff),2];
+# ESC closes the help window: moniker byte 0xFE marks the cancel button (as
+# the Resource Editor sets it) plus the ESC accelerator 0x0F1B - as in GeoZeit
+$chunks{$H{cl}}=[base(68,sibling=>[$H{bar}|1,SAME_BLOCK],moniker=>$H{clm},accel=>0x0f1b,states=>0xc080).pack('vvv',0,0,0),3];
+$chunks{$H{clm}}=[moniker("Schlie\xa7en",0xfe),2];
 # view grows with the window (hints 0x4015/0x4014)
 { my $v=$chunks{$view_h}[0]; set16(\$v,0x36,10000); set16(\$v,0x38,10000); set16(\$v,0x18,$vh);
   set16(\$v,0x42,0x22); set16(\$v,0x44,0x100b);   # output: our Vis object (chunk 22h, resource 11)
   set16(\$v,0x2e,0xd010);   # view attributes as PUZZLE: needed for the mouse grab
   $chunks{$view_h}[0]=$v; }
 $chunks{$vh}=[pack('v4',0x4015,4,0x4014,4),2];
-my $count=($H{clm}+2-0x20)/2; $count++ if $count%2;
+# ---- menu Bearbeiten: Ausschneiden, Kopieren, Einfuegen, Alles markieren ----
+my $c=$H{clm}+2;
+# no accelerators: those of GeoWrite (Umsch+Entf 9F9Ah, Strg+Einfg AF98h,
+# Umsch+Einfg 9F98h) did not reach the triggers
+my @eitems=(['Ausschneiden',0x0c09,0],['Kopieren',0x0c0a,0],["Einf\x9fgen",0x0c0b,0],['Alles markieren',0x0c0c,0]);
+my $e0=$c;
+for my $i (0..$#eitems) {
+  my ($label,$msg,$acc)=@{$eitems[$i]}; my $th=$c+4*$i; my $mh=$th+2;
+  my $sib=$i<$#eitems ? [$th+4,SAME_BLOCK] : [$em|1,SAME_BLOCK];
+  $chunks{$th}=[base(68,sibling=>$sib,moniker=>$mh,accel=>$acc,states=>0xc004).pack('vvv',0,0x1000,$msg),7];
+  $chunks{$mh}=[moniker($label,0),2];
+}
+$c+=4*@eitems;
+{ my $t=$chunks{$et}[0]; set16(\$t,12,$e0); $chunks{$et}[0]=$t; }
+# ---- "Info \x9fber GeoMaler", taken over from GeoZeit 1.4 / BeispielApp ----
+# GenSummons (84) in an invisible group (0x0C) at the end of the Datei menu;
+# GeoWorks centres it. Inside a GenView of fixed size (output = process;
+# app/info.inc paints the centred text and the JME logo) and the reply bar
+# with OK (default 0x4003, state 0x80 closes, moniker byte 0xFE + accelerator
+# 0x0F1B = ESC).
+my ($iw,$ih)=(360,300);
+my %I; $I{$_}=($c+=2)-2 for qw(grp dlg dlgm dlgh iview bar barh ok okm okh);
+die sprintf("info dialog is chunk %x: I_DLG in app/info.inc must match\n",$I{dlg}) unless $I{dlg}==0x9a;
+$chunks{$I{grp}}=[base(80,sibling=>[$fm|1,SAME_BLOCK],child=>[$I{dlg},SAME_BLOCK]).pack('C',0x0c),3];
+$chunks{$I{dlg}}=[base(84,sibling=>[$I{grp}|1,SAME_BLOCK],child=>[$I{iview},SAME_BLOCK],moniker=>$I{dlgm},hints=>$I{dlgh}).pack('C12',0x62,(0)x10,0x80),3];
+$chunks{$I{dlgm}}=[moniker("Info \x9fber GeoMaler",0xff),2];
+$chunks{$I{dlgh}}=[pack('v4',0x401d,4,0x402a,4),2];
+{ my $v=$mkview->([$I{bar},SAME_BLOCK]); set16(\$v,$_,$iw) for 0x32,0x36; set16(\$v,$_,$ih) for 0x34,0x38; $chunks{$I{iview}}=[$v,7]; }
+$chunks{$I{bar}}=[base(80,sibling=>[$I{dlg}|1,SAME_BLOCK],child=>[$I{ok},SAME_BLOCK],hints=>$I{barh}).pack('C',0x02),3];
+$chunks{$I{barh}}=[pack('vv',0x4042,4),2];
+$chunks{$I{ok}}=[base(68,sibling=>[$I{bar}|1,SAME_BLOCK],moniker=>$I{okm},accel=>0x0f1b,hints=>$I{okh},states=>0xc080).pack('vvv',0,0,0),7];
+$chunks{$I{okm}}=[moniker('OK',0xfe),2];
+$chunks{$I{okh}}=[pack('vv',0x4003,4),2];
+{ my $t=$chunks{0x30+4*$#items}[0]; set16(\$t,12,$I{grp}); $chunks{0x30+4*$#items}[0]=$t; }
+# ---- size at startup fitted to the content: window hint 0x4041 with 7,2 on
+# the primary (as in GeoZeit 1.4); the view keeps its preferred size $w x $h
+# and still grows with the window
+my $primary_hints=$c; $c+=2;
+{ my $p=$chunks{$primary_h}[0]; set16(\$p,0x18,$primary_hints); $chunks{$primary_h}[0]=$p; }
+$chunks{$primary_hints}=[pack('v2',0x4041,8).pack('v2',7,2),2];
+# ---- the GeoWorks file dialogs (app/fdlg.inc), as in the PDF-Betrachter /
+# Font-Installer (there from WORLD\VIEWER.GEO): GenSummons (attributes 0x6A
+# ... 0x40), hints 0x4200 / 0x402A / 0x4041; GenGlyph title; GenFileSelector
+# (99, 225 bytes, hint 0x401F) with the search flags 0xD018 (folders, DOS
+# files), mask *.PCX and the action message 0x0C0D to the process; reply bar
+# with the default button (0x0C0D) and "Abbruch" (0xFE = Esc). Both dialogs
+# hang in an invisible group (0x0C) after the info group.
+my %O; $O{$_}=($c+=2)-2 for qw(grp dlg glyph glyph_m dlg_h fs fs_h bar bar_h open open_m open_h cancel cancel_m);
+my %S; $S{$_}=($c+=2)-2 for qw(dlg glyph glyph_m dlg_h fs fs_h name nglyph nglyph_m bar bar_h save save_m save_h cancel cancel_m);
+my %want=(OD_DLG=>[$O{dlg},0xb0],OD_FS=>[$O{fs},0xb8],OD_OPEN=>[$O{open},0xc0],SD_DLG=>[$S{dlg},0xca],SD_FS=>[$S{fs},0xd2],
+          SD_NAME=>[$S{name},0xd6],SD_SAVE=>[$S{save},0xe0],SD_CANCEL=>[$S{cancel},0xe6]);
+for (sort keys %want) { die sprintf("%s is chunk %x: app/fdlg.inc must match\n",$_,$want{$_}[0]) unless $want{$_}[0]==$want{$_}[1]; }
+{ my $t=$chunks{$I{grp}}[0]; set16(\$t,12,$O{grp}); $chunks{$I{grp}}[0]=$t; }
+$chunks{$O{grp}}=[base(80,sibling=>[$fm|1,SAME_BLOCK],child=>[$O{dlg},SAME_BLOCK]).pack('C',0x0c),3];
+my $fsel=sub { my ($sib,$hints)=@_; my $f=base(99,sibling=>[$sib,SAME_BLOCK],hints=>$hints); $f.="\0" x (225-length($f));
+  substr($f,0xb6,2)=pack('v',0xd018);              # search flags (as Viewer / Notepad)
+  substr($f,0xc8,1)=pack('C',0x31);                 # as in the Viewer
+  substr($f,0xc9,6)=pack('vvv',0,0x1000,0x0c0d);    # action: process, 0x0C0D
+  substr($f,0xcf,6)="*.PCX\0";                     # file mask
+  $f };
+$chunks{$O{dlg}}=[base(84,sibling=>[$S{dlg},SAME_BLOCK],child=>[$O{glyph},SAME_BLOCK],hints=>$O{dlg_h}).pack('C12',0x6a,(0)x10,0x40),3];
+$chunks{$O{dlg_h}}=[pack('v6',0x4200,4,0x402a,4,0x4041,8).pack('v2',0x38,0x10),2];
+$chunks{$O{glyph}}=[base(81,sibling=>[$O{fs},SAME_BLOCK],moniker=>$O{glyph_m}).pack('v',0),3];
+$chunks{$O{glyph_m}}=[moniker("Bild zum \x85ffnen w\x8ahlen",0xff),2];
+$chunks{$O{fs}}=[$fsel->($O{bar},$O{fs_h}),3];
+$chunks{$O{fs_h}}=[pack('vv',0x401f,4),2];
+$chunks{$O{bar}}=[base(80,sibling=>[$O{dlg}|1,SAME_BLOCK],child=>[$O{open},SAME_BLOCK],hints=>$O{bar_h}).pack('C',0x82),3];
+$chunks{$O{bar_h}}=[pack('vv',0x4042,4),2];
+$chunks{$O{open}}=[base(68,sibling=>[$O{cancel},SAME_BLOCK],moniker=>$O{open_m},hints=>$O{open_h}).pack('vvv',0,0x1000,0x0c0d),7];
+$chunks{$O{open_m}}=[moniker("\x85ffnen",0),2];
+$chunks{$O{open_h}}=[pack('vv',0x4003,4),2];
+$chunks{$O{cancel}}=[base(68,sibling=>[$O{bar}|1,SAME_BLOCK],moniker=>$O{cancel_m},accel=>0x0f1b,states=>0xc080).pack('vvv',0,0,0),7];
+$chunks{$O{cancel_m}}=[moniker('Abbruch',0xfe),2];
+# "Bild speichern unter": selector (the folder), name field (GenText 86 as
+# the input field of GeoZeit, at most 8 characters), Speichern / Abbruch
+$chunks{$S{dlg}}=[base(84,sibling=>[$O{grp}|1,SAME_BLOCK],child=>[$S{glyph},SAME_BLOCK],hints=>$S{dlg_h}).pack('C12',0x6a,(0)x10,0x40),3];
+$chunks{$S{dlg_h}}=[pack('v6',0x4200,4,0x402a,4,0x4041,8).pack('v2',0x38,0x10),2];
+$chunks{$S{glyph}}=[base(81,sibling=>[$S{fs},SAME_BLOCK],moniker=>$S{glyph_m}).pack('v',0),3];
+$chunks{$S{glyph_m}}=[moniker("Bild speichern unter (Ordner w\x8ahlen, Namen eingeben)",0xff),2];
+$chunks{$S{fs}}=[$fsel->($S{nglyph},$S{fs_h}),3];
+$chunks{$S{fs_h}}=[pack('vv',0x401f,4),2];
+$chunks{$S{nglyph}}=[base(81,sibling=>[$S{name},SAME_BLOCK],moniker=>$S{nglyph_m}).pack('v',0),3];
+$chunks{$S{nglyph_m}}=[moniker("Name (bis 8 Zeichen, .PCX wird angeh\x8angt):",0xff),2];
+$chunks{$S{name}}=[base(86,sibling=>[$S{bar},SAME_BLOCK]).pack('v10',0,0,0x2000,0,0,0x011a,8,0,0x00d8,1).pack('CC',0x02,0x3e)."\0" x 7,3];
+$chunks{$S{bar}}=[base(80,sibling=>[$S{dlg}|1,SAME_BLOCK],child=>[$S{save},SAME_BLOCK],hints=>$S{bar_h}).pack('C',0x82),3];
+$chunks{$S{bar_h}}=[pack('vv',0x4042,4),2];
+$chunks{$S{save}}=[base(68,sibling=>[$S{cancel},SAME_BLOCK],moniker=>$S{save_m},hints=>$S{save_h}).pack('vvv',0,0x1000,0x0c0d),7];
+$chunks{$S{save_m}}=[moniker('Speichern',0),2];
+$chunks{$S{save_h}}=[pack('vv',0x4003,4),2];
+$chunks{$S{cancel}}=[base(68,sibling=>[$S{bar}|1,SAME_BLOCK],moniker=>$S{cancel_m},accel=>0x0f1b,states=>0xc080).pack('vvv',0,0x1000,0x0c0d),7];
+$chunks{$S{cancel_m}}=[moniker('Abbruch',0xfe),2];
+my $last=$S{cancel_m};
+my $count=($last+2-0x20)/2; $count++ if $count%2;
 $res[3]{data}=object_block(3,\%chunks,$count);
 
 # ---- application block with icon moniker list (resource 4) ----

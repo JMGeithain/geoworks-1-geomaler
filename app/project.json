@@ -7,6 +7,6 @@
   "long_name": "GeoMaler",
   "token": "GMAL",
   "sources": [{"language": "nasm", "path": "geomaler.nasm"}],
-  "view": {"width": 640, "height": 440},
+  "view": {"width": 640, "height": 320},
   "native_runtime_tested": false
 }

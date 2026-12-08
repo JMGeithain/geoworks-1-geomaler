@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; GeoMaler 0.6 - Bitmap-Malprogramm fuer GeoWorks Ensemble 1.2 (Kernel 1.28)
+; GeoMaler 1.0 - Bitmap-Malprogramm fuer GeoWorks Ensemble 1.2 (Kernel 1.28)
 ; 8086, NASM, SDK pcgeos-1-sdk-v2 (ensemble12). Idee nach dem Symbol-Editor:
 ; links Palette und Werkzeuge, rechts die vergroesserte Leinwand (Lupe) und
 ; daneben das Bild in Originalgroesse.
@@ -18,11 +18,12 @@
 %define VIS_CLASS 0x100
 %define VIS_RES   11
 %define VIS_CHUNK 0x22
-%define V_ODS     0x9A      ; object block segment of the current Vis message
-%define V_OSI     0x9C      ; its chunk
-%define V_GRAB    0x9E      ; 1 = we hold the mouse grab
+%define V_ODS     0xE2      ; object block segment of the current Vis message
+%define V_OSI     0xE4      ; its chunk
+%define V_GRAB    0xE6      ; 1 = we hold the mouse grab
+%define V_FSD     0xE8      ; GeoWorks file dialog open: 1 Oeffnen, 2 Speichern unter
 
-; ---- DGROUP: method table 0x52..0x99 (at most 12 methods), Vis 0x9A..0x9F, variables 0xB2..0xFF ----
+; ---- DGROUP: method table 0x52..0xB1 (at most 16 methods), variables 0xB2..0xFF ----
 %define V_WIN     0xB2      ; 1 = the object has been drawn once (window open)
 %define V_INIT    0xB4
 %define V_LSEG    0xB6      ; state block (paths, palette, buffers)
@@ -47,10 +48,6 @@
 %define V_TC      0xDC      ; 1 = true colour driver
 %define V_DIRTY   0xDE
 %define V_DISK    0xE0
-%define V_LSEL    0xE2
-%define V_LTOP    0xE4
-%define V_NROW    0xE6
-%define V_NENT    0xE8
 %define V_ALB     0xEA      ; copy of the launch block (document), 0 = none
 %define V_HASNAME 0xEC      ; L_FULL names the current picture
 %define V_MSG     0xEE      ; 1 = status bar shows L_MSG
@@ -62,6 +59,9 @@
 %define V_TMP     0xFA
 %define V_TMP2    0xFC
 %define V_TMP3    0xFE
+%define V_IW      V_TMP     ; info dialog (its own message): view size, widths
+%define V_IH      V_TMP2
+%define V_WTAB    V_TMP3
 
 ; ---- state block ----
 %define L_CUR     0         ; current path
@@ -167,6 +167,18 @@
 %define H_BTN     (L_VARS+150)  ; top of the button row (save question)
 %define L_LCLK    (L_VARS+152)  ; file list: row+1 of the last click (double click)
 %define L_LTIM    (L_VARS+154)  ; file list: BIOS tick of the last click
+%define L_SEL     (L_VARS+156)  ; selection: 0 none, 1 marked, 2 pasted (movable)
+%define L_CSEG    (L_VARS+158)  ; clipboard block (0 = empty): width, height, points
+%define L_SX0     (L_VARS+192)  ; selection box (picture points, inclusive)
+%define L_SY0     (L_VARS+194)
+%define L_SX1     (L_VARS+196)
+%define L_SY1     (L_VARS+198)
+%define L_MVX     (L_VARS+200)  ; grip in the pasted block while moving it
+%define L_MVY     (L_VARS+202)
+%define L_CHAN    (L_VARS+204)  ; handle of the clipboard block
+%define CLIP_PAL  (4+IMG_MAX)   ; clipboard block: palette of its picture
+%define CLIP_XL   (CLIP_PAL+768) ; colour translation table for pasting
+%define CLIP_SIZE (CLIP_XL+256)
 %define DCLK_T    9             ; double click: at most 9 ticks (about 0.5 s)
 %define L_PEND    (L_VARS+160)  ; action waiting for the save question: 1 new, 2 open
 %define L_PSIZE   (L_VARS+162)  ; brush size index pen / line, eraser
@@ -177,7 +189,7 @@
 %define L_ASKX    (L_VARS+172)  ; save question box left / top
 %define L_ASKY    (L_VARS+174)
 %define L_NFRESH  (L_VARS+176)  ; name entry: suggestion not touched yet
-%define L_ROW     (L_VARS+192)  ; one bitmap row: 6 + 3*2048 bytes
+%define L_ROW     (L_VARS+224)  ; one bitmap row: 6 + 3*2048 bytes
 %define ROW_SIZE  6200
 %define L_IO      (L_ROW+ROW_SIZE)
 %define IO_SIZE   4096
@@ -208,8 +220,10 @@
 %define SIZE_Y    (HINT_Y+66)     ; brush sizes
 %define SIZE_B    20
 %define NSIZE     5
-%define GRID_COL  7         ; fine grid: light grey, cells of 3 pixels and more
-%define GRID_MIN  24
+%define GRID_COL  7         ; grid: light grey every GRID_STEP points,
+%define GRID_COL2 8         ; dark grey every GRID_BIG points
+%define GRID_STEP 10
+%define GRID_BIG  50
 %define PANEL_W   (PX+16*CELL+8)
 %define CX0       (PANEL_W+8)   ; canvas
 %define CY0       (BAR_H+8)
@@ -223,7 +237,8 @@
 %define T_ERASE   7
 %define T_HAND    8
 %define T_PIP     9
-%define NTOOL     10
+%define T_SEL     10
+%define NTOOL     11
 %define ROW_H     16        ; file list
 %define LIST_Y    (BAR_H+52)
 %define MRF_PROCESSED 0x8000
@@ -246,6 +261,12 @@ G1_METHOD 0x0c05, menu_info
 G1_METHOD 0x0c06, menu_grid
 G1_METHOD 0x0c07, menu_fit
 G1_METHOD 0x0c08, menu_undo
+G1_METHOD 0x0c09, menu_cut
+G1_METHOD 0x0c0a, menu_copy
+G1_METHOD 0x0c0b, menu_paste
+G1_METHOD 0x0c0c, menu_all
+G1_METHOD 0x0c0d, fs_action
+G1_METHOD 0x0049, info_exposed
 
 ; ======================================================================
 ; lifecycle
@@ -618,26 +639,17 @@ paint:
  jnz .other
  call draw_panel
  call draw_canvas
+ call draw_sel
  jmp .bar
 .other:
- cmp ax,1
- jne .o2
- call paint_list
- jmp .bar
-.o2:
- cmp ax,2
- jne .o3
- call paint_name
- jmp .bar
-.o3:
  cmp ax,5
  jne .o35
  call draw_panel
  call draw_canvas
+ call draw_sel
  call paint_ask
  jmp .bar
 .o35:
- call paint_text
 .bar:
  call draw_status
  ret
@@ -1353,20 +1365,12 @@ start_select:
  mov ax,[V_MODE]
  or ax,ax
  jz .paintmode
- cmp ax,1
- jne .nl
- jmp .list
-.nl:
  cmp ax,5
- jne .ni
+ jne .back
  call ask_click
  jmp .done
-.ni:
- cmp ax,2
- jne .back
- jmp .done
 .back:
- mov word [V_MODE],0              ; info: back
+ mov word [V_MODE],0
  call repaint
  jmp .done
 .paintmode:
@@ -1409,6 +1413,16 @@ start_select:
  jl .done
  cmp cx,[es:L_NR]
  jge .done
+ cmp word [V_TOOL],T_SEL
+ jne .nosel
+ call sel_start
+ jmp .done
+.nosel:
+ push ax
+ push bx
+ call sel_drop                    ; painting on the picture ends a selection
+ pop bx
+ pop ax
  mov si,[V_TOOL]
  cmp si,T_PIP
  jne .np
@@ -1473,55 +1487,9 @@ start_select:
  mov [bx],ax
  mov word [V_TOOL],T_PEN          ; back to the pen
  call refresh_ui
- jmp .done
- ; ---- file list: click opens ----
-.list:
- cmp dx,LIST_Y
- jl .done
- mov ax,dx
- sub ax,LIST_Y
- xor dx,dx
- mov cx,ROW_H
- div cx
- add ax,[V_LTOP]
- cmp ax,[V_NROW]
- jae .done
- ; a single click only selects (one can move around in the list),
- ; a double click (second click on the same row within DCLK_T BIOS
- ; ticks) opens it
- call bios_ticks
- mov es,[V_LSEG]
- mov bx,ax
- inc bx
- xchg dx,[es:L_LTIM]
- cmp ax,[V_LSEL]
- jne .sel
- cmp bx,[es:L_LCLK]
- jne .sel
- neg dx
- add dx,[es:L_LTIM]
- cmp dx,DCLK_T
- ja .sel
- mov word [es:L_LCLK],0
- call open_selected
- call repaint
- jmp .done
-.sel:
- mov [es:L_LCLK],bx
- mov [V_LSEL],ax
- call repaint
 .done:
  mov ax,MRF_PROCESSED
  jmp vis_ret
-
-; BIOS timer ticks (0040:006C, 18.2 per second) -> DX; keeps the rest
-bios_ticks:
- push es
- xor dx,dx
- mov es,dx
- mov dx,[es:0x046c]
- pop es
- ret
 
 ; pen: painting colour, 1 pixel; eraser: background colour, 3 x 3
 pen_colour:
@@ -1559,9 +1527,14 @@ finish_drag:
  call release_mouse
  cmp word [V_DOWN],0
  je .r
+ mov ax,[V_DOWN]
  mov word [V_DOWN],0
  cmp word [V_MODE],0
  jne .r
+ cmp word [V_TOOL],T_SEL
+ jne .shape
+ jmp sel_finish
+.shape:
  call is_shape
  jne .bar
  ; draw the shape into the picture
@@ -1637,6 +1610,11 @@ mouse_ptr:
  jmp .ok
 .nohand:
  call to_image
+ cmp word [V_TOOL],T_SEL
+ jne .nosel
+ call sel_drag
+ jmp .ok
+.nosel:
  call is_shape_keep
  jne .pen
  call clamp_xy
@@ -1762,6 +1740,8 @@ save_undo:
 undo:
  cmp word [V_UNDO],0
  je .r
+ mov es,[V_LSEG]
+ mov word [es:L_SEL],0            ; a pasted block is part of the change
  mov ax,[V_ISEG]
  xchg ax,[V_USEG]
  mov [V_ISEG],ax
@@ -1916,129 +1896,12 @@ kbd_char:
  jnz .k2
  jmp .paintkeys
 .k2:
- cmp ax,1
- jne .k3
- jmp .listkeys
-.k3:
- cmp ax,2
- jne .k4
- jmp .namekeys
-.k4:
  cmp ax,5
  jne .k45
  call ask_key
  jmp .done
 .k45:
  mov word [V_MODE],0              ; info: any key returns
- jmp .redraw
-; ---- name entry ----
-.namekeys:
- cmp cl,0x0d
- jne .n1
- call do_saveas
- jmp .redraw
-.n1:
- cmp cl,0x1b
- jne .n2
- mov word [V_MODE],0
- mov es,[V_LSEG]
- mov word [es:L_PEND],0
- jmp .redraw
-.n2:
- mov es,[V_LSEG]
- mov di,L_NAME
-.nend:
- cmp byte [es:di],0
- je .nat
- inc di
- jmp .nend
-.nat:
- cmp cl,0x08
- jne .n3
- mov word [es:L_NFRESH],0
- cmp di,L_NAME
- je .done
- mov byte [es:di-1],0
- jmp .redraw
-.n3:
- cmp ch,0xff
- je .done
- mov al,cl
- cmp al,'a'
- jb .n4
- cmp al,'z'
- ja .n4
- sub al,32
-.n4:
- cmp al,'A'
- jb .n5
- cmp al,'Z'
- jbe .nok
-.n5:
- cmp al,'0'
- jb .n6
- cmp al,'9'
- jbe .nok
-.n6:
- cmp al,'_'
- je .nok
- cmp al,'-'
- je .nok
- jmp .done
-.nok:
- cmp word [es:L_NFRESH],0         ; first letter replaces the suggestion
- je .nok2
- mov word [es:L_NFRESH],0
- mov di,L_NAME
-.nok2:
- cmp di,L_NAME+8
- jae .done
- mov [es:di],al
- mov byte [es:di+1],0
- jmp .redraw
-; ---- file list ----
-.listkeys:
- cmp cl,0x0d
- je .lopen
- cmp cl,0x1b
- je .lesc
- cmp cl,0x08
- je .lback
- cmp ch,0xff
- jne .lnc
- cmp cl,0x90
- je .lup
- cmp cl,0x91
- je .ldown
-.lnc:
- cmp cl,'8'
- je .lup
- cmp cl,'2'
- je .ldown
- jmp .super
-.lopen:
- call open_selected
- jmp .redraw
-.lback:
- call go_parent
- jmp .redraw
-.lesc:
- mov word [V_MODE],0
- jmp .redraw
-.lup:
- cmp word [V_LSEL],0
- je .done
- dec word [V_LSEL]
- jmp .lmoved
-.ldown:
- mov ax,[V_LSEL]
- inc ax
- cmp ax,[V_NROW]
- jae .done
- mov [V_LSEL],ax
-.lmoved:
- mov es,[V_LSEG]                  ; moved by key: the next click is a first click
- mov word [es:L_LCLK],0
  jmp .redraw
 ; ---- painting ----
 .paintkeys:
@@ -2062,9 +1925,29 @@ kbd_char:
  jmp .done
 .c3:
  cmp al,'o'
- jne .noctrl
+ jne .c4
  mov ax,2
  call guard
+ jmp .done
+.c4:
+ cmp al,'c'
+ jne .c5
+ call sel_copy
+ jmp .done
+.c5:
+ cmp al,'x'
+ jne .c6
+ call sel_cut
+ jmp .done
+.c6:
+ cmp al,'v'
+ jne .c7
+ call sel_paste
+ jmp .done
+.c7:
+ cmp al,'a'
+ jne .noctrl
+ call sel_all
  jmp .done
 .noctrl:
  cmp ch,0xff
@@ -2147,10 +2030,13 @@ kbd_char:
  je .fit
  cmp al,'A'
  je .fit
+ test dh,0x0c                     ; with Shift: keypad Del / Ins (Umsch+Entf,
+ jnz .tksh                        ;   Umsch+Einfg) -> the menu accelerators
  cmp al,','
  je .cprev
  cmp al,'.'
  je .cnext
+.tksh:
  mov si,0
  cmp al,'r'
  je .cdec
@@ -2270,7 +2156,7 @@ kbd_char:
 zooms:      dw 8,12,16,24,32,48,64,96,128,192,256,0
 tool_keys:  db 's',T_PEN,'S',T_PEN,'l',T_LINE,'L',T_LINE,'k',T_ELL,'K',T_ELLF
             db 'q',T_RECT,'Q',T_RECTF,'f',T_FILL,'F',T_FILL,'x',T_ERASE,'X',T_ERASE
-            db 'h',T_HAND,'H',T_HAND,'p',T_PIP,'P',T_PIP,0
+            db 'h',T_HAND,'H',T_HAND,'p',T_PIP,'P',T_PIP,'m',T_SEL,'M',T_SEL,0
 zooms_down: dw 256,192,128,96,64,48,32,24,16,12,8,0
 
 fit_off:
@@ -2321,8 +2207,41 @@ guard:
  je do_action
  mov es,[V_LSEG]
  mov [es:L_PEND],ax
- mov word [V_MODE],5
- jmp repaint
+ call ask_dialog                  ; GeoWorks question: 1 Ja, 2 Nein, else Abbruch
+ cmp ax,1
+ jne .no
+ jmp ask_save
+.no:
+ cmp ax,2
+ jne .cancel
+ jmp ask_discard
+.cancel:
+ jmp ask_cancel
+
+; the standard question dialog of GeoWorks (as GeoWrite: "?" symbol, Ja /
+; Nein / Abbruch): UI export 149 = UserStandardDialog (GeoWorks 1.2, read
+; from GEODEX/DESKTOP/WRITE and MOTIF.GEO): AH = 03h (symbol 0 = question,
+; responses 3 = Ja/Nein/Abbruch), AL = 0 (own text), DI:BP = text, CX:DX =
+; text for the 01h mark, BX:SI = text for 02h -> AX = 1 Ja, 2 Nein,
+; 3 Abbruch (0 = closed)
+ask_dialog:
+ mov es,[V_LSEG]
+ mov di,L_STAT
+ call put_name
+ mov byte [es:di],0
+ push bp
+ mov ax,0x0300
+ push cs
+ pop di
+ mov bp,s_askq
+ mov cx,[V_LSEG]
+ mov dx,L_STAT
+ xor bx,bx
+ xor si,si
+ LC 0,149                         ; UserStandardDialog
+ pop bp
+ ret
+s_askq: db 'Das Bild "',1,'" ist ver',0x8a,'ndert worden. M',0x9a,'chten Sie, da',0xa7,' die ',0x80,'nderungen gespeichert werden?',0
 do_action:
  cmp ax,1
  jne .open
@@ -2331,9 +2250,9 @@ do_action:
  mov word [V_MODE],0
  jmp repaint
 .open:
- call relist
- mov word [V_MODE],1
- jmp repaint
+ mov word [V_MODE],0
+ call repaint
+ jmp open_dialog                  ; the GeoWorks file selector (fdlg.inc)
 ; carry out a waiting action (after saving or "nicht speichern")
 do_pending:
  mov es,[V_LSEG]
@@ -2359,251 +2278,21 @@ do_save:
  mov word [V_MODE],0
  jmp repaint
 .ask:
- call start_saveas
- jmp repaint
+ mov word [V_MODE],0
+ call repaint
+ jmp save_dialog
 
 menu_saveas:
  cmp word [V_INIT],0
  je .r
  call clear_msg
- call start_saveas
- call repaint
-.r:
- retf
-
-menu_info:
- mov ax,4
-show_text:
- cmp word [V_INIT],0
- je .r
- mov [V_MODE],ax
- call repaint
-.r:
- retf
-
-; name entry: folder known (DOCUMENT the first time), name prefilled
-start_saveas:
- mov es,[V_LSEG]
- cmp byte [es:L_DIRSET],0
- jne .dir
- call enum_docs
-.dir:
- mov es,[V_LSEG]
- mov di,L_NAME
- cmp word [V_HASNAME],0
- je .def
- ; stem of the current name
- push ds
- mov ds,[V_LSEG]
- mov si,L_FULL
- mov bx,si
-.f:
- lodsb
- or al,al
- jz .e
- cmp al,'\'
- jne .f
- mov bx,si
- jmp .f
-.e:
- mov si,bx
- mov cx,8
-.c:
- lodsb
- or al,al
- jz .ce
- cmp al,'.'
- je .ce
- stosb
- loop .c
-.ce:
- pop ds
- mov byte [es:di],0
- jmp .m
-.def:
- mov si,s_defname
- call copy_cs
- mov byte [es:di],0
-.m:
- mov word [V_MODE],2
- mov es,[V_LSEG]
- mov word [es:L_NFRESH],1
- ret
-s_defname: db 'BILD',0
-
-; Enter in the name entry: L_FULL = L_DIR \ NAME.PCX, save
-do_saveas:
- mov es,[V_LSEG]
- cmp byte [es:L_NAME],0
- je .r
- push ds
- mov ds,[V_LSEG]
- mov si,L_DIR
- mov di,L_FULL
- cmp byte [si],0
- je .name
-.c1:
- lodsb
- stosb
- or al,al
- jnz .c1
- dec di
- cmp byte [es:di-1],'\'
- je .name
- mov al,'\'
- stosb
-.name:
- mov si,L_NAME
-.c2:
- lodsb
- or al,al
- jz .ext
- stosb
- jmp .c2
-.ext:
- pop ds
- mov si,s_pcx
- call copy_cs
- mov byte [es:di],0
- mov word [V_HASNAME],1
  mov word [V_MODE],0
- call pcx_save
- jc .fail
- jmp do_pending
-.fail:
- mov es,[V_LSEG]
- mov word [es:L_PEND],0
+ call save_dialog
 .r:
- ret
-s_pcx: db '.PCX',0
+ retf
 
-; name entry page
-paint_name:
- mov al,15
- call set_area
- mov ax,8
- mov bx,BAR_H+8
- mov cx,[V_VW]
- sub cx,8
- mov dx,BAR_H+120
- call fill
- xor al,al
- call set_tcol
- mov si,s_sa_t
- mov ax,20
- mov bx,BAR_H+16
- call text_cs
- mov si,s_sa_d
- mov ax,20
- mov bx,BAR_H+40
- call text_cs
- mov si,L_DIR
- mov ax,90
- mov bx,BAR_H+40
- call text_l
- mov si,s_sa_n
- mov ax,20
- mov bx,BAR_H+60
- call text_cs
- push di
- mov es,[V_LSEG]
- mov di,L_STAT
- push ds
- mov ds,[V_LSEG]
- mov si,L_NAME
-.c:
- lodsb
- or al,al
- jz .e
- stosb
- jmp .c
-.e:
- pop ds
- mov al,'_'
- stosb
- mov si,s_pcx
- call copy_cs
- mov byte [es:di],0
- pop di
- mov si,L_STAT
- mov ax,90
- mov bx,BAR_H+60
- call text_l
- mov si,s_sa_h
- mov ax,20
- mov bx,BAR_H+88
- call text_cs
- ret
-s_sa_t: db 'Speichern unter (PCX, 256 Farben)',0
-s_sa_d: db 'Ordner:',0
-s_sa_n: db 'Name:',0
-s_sa_h: db 'Buchstaben, Ziffern, _ und -   Eingabe speichert, Esc bricht ab',0
 
-; info page
-paint_text:
- mov al,15
- call set_area
- mov ax,8
- mov bx,BAR_H+8
- mov cx,[V_VW]
- sub cx,8
- mov dx,[V_VH]
- sub dx,8
- call fill
- xor al,al
- call set_tcol
- mov si,t_info
- mov bx,BAR_H+14
-.line:
- mov al,[cs:si]
- or al,al
- jz .done
- inc si
- xor ah,ah
- push bx
- push si
- push di
- mov dx,ax
- mov cx,0x1200
- xor ah,ah
- KCALL 366
- pop di
- pop si
- pop bx
- push bx
- push si
- mov ax,20
- call text_cs
- pop si
- pop bx
- mov al,[cs:si-1]
- xor ah,ah
- add bx,ax
- add bx,6
-.skip:
- cmp byte [cs:si],0
- je .nx
- inc si
- jmp .skip
-.nx:
- inc si
- jmp .line
-.done:
- call set_font
- ret
 
-; GEOS character set: 0x9F u, 0x8A a, 0x9A o, 0x85 O umlaut, 0xA7 sz
-t_info:
- db 18,'GeoMaler',0
- db 12,'Version 0.6 f',0x9f,'r GeoWorks Ensemble 1.2',0
- db 10,' ',0
- db 11,'Bitmap-Malprogramm mit 256 Farben (Palette frei einstellbar),',0
- db 11,'Lupe bis 16fach und Bild in Originalgr',0x9a,0xa7,'e daneben.',0
- db 11,'Dateien: PCX mit 256 Farben, bis 64000 Punkte (z. B. 320 x 200).',0
- db 11,'Mit 64K-/TrueColor-Treibern in Echtfarben, sonst 16 Farben.',0
- db 10,' ',0
- db 11,'Geschrieben in Assembler mit dem pcgeos-1-sdk-v2.',0
- db 0
 ; ======================================================================
 ; picture handling
 ; ======================================================================
@@ -2646,6 +2335,7 @@ startup:
  ret
 
 shutdown:
+ call clip_free
  mov bx,[V_UHAN]
  or bx,bx
  jz .n1
@@ -3390,6 +3080,7 @@ fit_zoom:
 ; window size changed and the magnification follows it?  -> fit, CF = changed
 refit:
  mov es,[V_LSEG]
+ mov word [es:L_SEL],0            ; other picture: no selection
  cmp word [es:L_FIT],0
  je .r
  call fit_zoom
@@ -3446,18 +3137,34 @@ menu_undo:
 .r:
  retf
 
-; grid on / off; below 3x it could not be seen: magnification to 3x
+; Bearbeiten: Ausschneiden, Kopieren, Einfuegen, Alles markieren (sel.inc)
+menu_cut:
+ mov ax,sel_cut
+ jmp short menu_edit
+menu_copy:
+ mov ax,sel_copy
+ jmp short menu_edit
+menu_paste:
+ mov ax,sel_paste
+ jmp short menu_edit
+menu_all:
+ mov ax,sel_all
+menu_edit:
+ cmp word [V_INIT],0
+ je .r
+ cmp word [V_MODE],0
+ jne .r
+ call ax
+.r:
+ retf
+
+; grid on / off
 grid_toggle:
  mov es,[V_LSEG]
  xor word [es:L_GRID],1
  mov si,s_grid0
  jz .msg
  mov si,s_grid1
- cmp word [V_ZOOM],GRID_MIN
- jae .msg
- mov word [V_ZOOM],GRID_MIN
- mov word [es:L_FIT],0
- mov si,s_grid3
 .msg:
  jmp set_msg
 
@@ -3482,8 +3189,7 @@ do_undo:
  jmp set_msg
 
 s_grid0:  db 'Raster aus',0
-s_grid1:  db 'Raster ein',0
-s_grid3:  db 'Raster ein - Lupe auf 3fach gestellt (das Raster erscheint ab 3fach)',0
+s_grid1:  db 'Raster ein: eine Linie alle 10 Punkte, dunkler alle 50',0
 s_fitted: db 'Malfeld an das Fenster angepasst: Lupe ',0
 s_noundo: db 'Nichts zum R',0x9f,'ckg',0x8a,'ngigmachen',0
 
@@ -3644,8 +3350,12 @@ k_screen: db '[SCREEN 0]',0
 k_device: db 'DEVICE',0
 k_list:   db '64K',0,'32K',0,'65536',0,'32768',0,'TRUECOLOR',0,'16M',0,'-BIT RGB',0,0
 
-%include "filelist.inc"
 %include "tools.inc"
 %include "buttons.inc"
+%include "sel.inc"
+%include "fdlg.inc"
+%include "info.inc"
+%include "logo.inc"
+%include "berkwidth.inc"
 %include "extra.inc"
 G1_FINISH

@@ -3,7 +3,7 @@
 # einer Aufzaehlung, "S " hervorgehobene Zeile, leere Zeile = Absatzende.
 # Das Textobjekt bricht die Zeilen selbst um.
 S Zum Blättern in dieser Hilfe…
-B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster.
+B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster. Schließen oder die Taste Esc schließt die Hilfe.
 
 H ÜBERSICHT
 T GeoMaler ist ein Malprogramm für Bilder mit 256 Farben. Links sind die
@@ -20,6 +20,8 @@ B Füllen (F): füllt die angeklickte Fläche gleicher Farbe mit der Malfarbe.
 B Radierer (X): malt breit mit der Hintergrundfarbe.
 B Hand (H): verschiebt das Bild, wenn es nicht ganz ins Fenster passt.
 B Pipette (P): nimmt die Farbe aus dem Bild, danach ist wieder der Stift gewählt.
+B Markieren (M): einen Bereich des Bildes aufziehen, um ihn zu kopieren oder
+C auszuschneiden.
 T Beim Ziehen von Linien, Ellipsen und Rechtecken zeigt GeoMaler eine Vorschau.
 T Gezeichnet wird erst beim Loslassen der Maustaste.
 
@@ -39,8 +41,8 @@ T größeres Fenster zeigt das Bild größer, es bleiben aber dieselben Bildpunk
 B Plus und Minus: Lupe 1-, 1,5-, 2-, 3-, 4-, 6-, 8-, 12-, 16-, 24- oder 32fach
 C von Hand, die Anpassung ist dann aus.
 B Ansicht / Ans Fenster anpassen oder Taste A: wieder an das Fenster anpassen.
-B Ansicht / Raster ein/aus oder Taste #: feines Raster zwischen den Punkten. Es
-C erscheint ab 3facher Lupe; bei kleinerer Lupe stellt GeoMaler sie auf 3fach.
+B Ansicht / Raster ein/aus oder Taste #: Raster zur Orientierung, eine graue
+C Linie alle 10 Punkte, eine dunklere alle 50 – bei jeder Lupe.
 B Pfeiltasten oder das Werkzeug Hand: Bildausschnitt verschieben.
 
 H STRICHSTÄRKE
@@ -50,17 +52,35 @@ T gemeinsame Stärke, der Radierer seine eigene.
 T Die Lage des Punktes unter der Maus steht rechts in der Statuszeile,
 T zum Beispiel Punkt 12,34.
 
+H MARKIEREN, KOPIEREN, EINFÜGEN
+T Mit dem Werkzeug Markieren wird ein Rechteck aufgezogen; ein Rahmen zeigt den
+T markierten Bereich. Das Menü Bearbeiten enthält:
+B Ausschneiden: kopiert den Bereich und füllt ihn mit der Hintergrundfarbe.
+B Kopieren: kopiert den Bereich, ohne Markierung das ganze Bild.
+B Einfügen: setzt das Kopierte an die Markierung oder oben links in den
+C sichtbaren Ausschnitt. Solange der Rahmen zu sehen ist, lässt es sich mit der
+C Maus an die richtige Stelle ziehen. Rückgängig nimmt das Einfügen zurück.
+B Alles markieren: das ganze Bild.
+T Die Zwischenablage nimmt die Farben des Bildes mit. In ein neues Bild
+T eingefügt, übernimmt es diese Palette, sonst bekommt jeder Punkt die
+T nächstliegende Farbe des Bildes.
+T Die Zwischenablage gehört zu GeoMaler und bleibt erhalten, solange GeoMaler
+T läuft. So lassen sich Teile eines Bildes in ein anderes Bild übernehmen.
+T Ein Klick mit einem anderen Werkzeug ins Bild hebt die Markierung auf.
+
 H RÜCKGÄNGIG
 T Bearbeiten / Rückgängig, Taste U oder Strg+Z nimmt den letzten Strich, die
 T letzte Form oder das letzte Füllen zurück. Noch einmal U stellt es wieder her.
 
 H DATEIEN
 B Datei / Neu: neues weißes Bild mit 320 x 200 Punkten.
-B Datei / Öffnen: zeigt die PCX-Dateien, zuerst im Ordner DOCUMENT. Ein Klick
-C wählt eine Datei oder einen Ordner nur aus, ebenso die Pfeiltasten. Ein
-C Doppelklick oder die Eingabetaste öffnet, [..] oder die Rücktaste geht
-C einen Ordner höher.
-B Datei / Speichern unter: Namen eintippen (bis 8 Zeichen), Eingabetaste speichert.
+B Datei / Öffnen…: die Dateiauswahl von GeoWorks zeigt die PCX-Dateien und
+C Ordner, beim ersten Mal im Ordner GEOWORKS\DOCUMENT, danach im Ordner des
+C Bildes. Ein Doppelklick oder der Knopf Öffnen öffnet das Bild, Abbruch oder
+C Esc schließt die Auswahl.
+B Datei / Speichern unter…: in der Dateiauswahl den Ordner wählen und unten
+C den Namen eintippen (bis 8 Zeichen, .PCX wird angehängt). Ein Doppelklick
+C auf ein vorhandenes Bild übernimmt dessen Namen.
 B Ein Doppelklick auf eine PCX-Datei im Dateimanager öffnet sie in GeoMaler.
 T Gespeichert wird im Format PCX mit 256 Farben, das fast alle Bildprogramme
 T lesen. Geöffnet werden PCX-Dateien mit 256 Farben bis 64000 Punkte
@@ -76,4 +96,5 @@ B Strg+N neu, Strg+O öffnen, Strg+S speichern, Strg+Z rückgängig
 B 1 bis 5 Strichstärke, < und > dünner / dicker
 B S Stift, L Linie, K Ellipse, Q Rechteck, F Füllen, X Radierer, H Hand, P Pipette
 B + und - Lupe, A anpassen, # Raster, Pfeiltasten Ausschnitt, U Rückgängig
+B M Markieren (Ausschneiden, Kopieren, Einfügen im Menü Bearbeiten)
 B E Echtfarben ein/aus
