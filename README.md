@@ -39,6 +39,7 @@ Anleitung: [`dist/LIESMICH.TXT`](dist/LIESMICH.TXT). Zum Ausprobieren:
 | Radierer | X | malt mit der Hintergrundfarbe |
 | Hand | H | Bildausschnitt verschieben |
 | Pipette | P | Farbe aus dem Bild nehmen |
+| Markieren | M | Bereich aufziehen (für Ausschneiden/Kopieren) |
 
 - **Farben:** Klick auf ein Farbfeld (Malfarbe/Hintergrund) macht es aktiv,
   ein Klick in die Palette setzt seine Farbe. `,` `.` vorige/nächste Farbe,
@@ -47,14 +48,20 @@ Anleitung: [`dist/LIESMICH.TXT`](dist/LIESMICH.TXT). Zum Ausprobieren:
   `<` `>`. Stift/Linie und Radierer haben je eine eigene Stärke.
 - **Lupe:** Das Malfeld füllt das Fenster, auch mit Zwischenstufen (z. B.
   1,8fach). `+` `-` von Hand 1- bis 32fach, `A` wieder anpassen.
-  `#` feines Raster (ab 3fach).
+  `#` Raster zur Orientierung (Linie alle 10 Punkte, dunkler alle 50).
 - **Bearbeiten / Rückgängig**, `U` oder Strg+Z – ein zweites Mal stellt es
   wieder her.
-- **Datei:** Neu (320 × 200), Öffnen (Liste der PCX-Dateien), Speichern,
-  Speichern unter; Strg+N/O/S. Bei geändertem Bild fragt GeoMaler vor Neu und
+- **Bearbeiten / Ausschneiden, Kopieren, Einfügen, Alles markieren**
+  Eingefügtes lässt sich mit der Maus verschieben. Die
+  Zwischenablage gehört zu GeoMaler (die GeoWorks-1-Zwischenablage kennt
+  bisher nur Text) und bleibt erhalten, solange GeoMaler läuft – so lassen
+  sich Teile von einem Bild in ein anderes übernehmen.
+- **Datei:** Neu (320 × 200), Öffnen… und Speichern unter… mit der
+  Dateiauswahl von GeoWorks (Start in `GEOWORKS\DOCUMENT`), Speichern; Strg+N/O/S. Bei geändertem Bild fragt GeoMaler vor Neu und
   Öffnen. Wird GeoMaler mit ungespeichertem Bild verlassen, legt es
   `STATE\GMRETTE.PCX` an und zeigt das Bild beim nächsten Start wieder.
-- **Hilfe** als echtes GeoWorks-Hilfefenster wie in GeoZeit (Textobjekt mit Bildlaufleiste, Seite hoch/runter, Schließen).
+- **Hilfe** als echtes GeoWorks-Hilfefenster wie in GeoZeit (Textobjekt mit Bildlaufleiste, Seite hoch/runter, Schließen oder Esc).
+- **Info über GeoMaler:** zentriertes Info-Fenster mit JME-Logo wie in GeoZeit und der Zeichensatz Tabelle (OK oder Esc).
 
 ## Technik
 
@@ -79,7 +86,7 @@ SDK=/pfad/zu/pcgeos-1-sdk-v2 ./build.sh test   # + Emulatortest (Python, unicorn
 
 | Ordner | Inhalt |
 |---|---|
-| `app/` | Quelltext: `geomaler.nasm` (Hauptprogramm), `tools.inc` (Zeichnen, Formen, Leiste), `extra.inc` (Strichstärke, Rückfrage, Rettungskopie), `buttons.inc`, `filelist.inc` |
+| `app/` | Quelltext: `geomaler.nasm` (Hauptprogramm), `tools.inc` (Zeichnen, Formen, Leiste), `extra.inc` (Strichstärke, Rückfrage, Rettungskopie), `buttons.inc`, `sel.inc` (Markieren, Zwischenablage), `info.inc` + `logo.inc` (Info-Fenster), `fdlg.inc` (Dateidialoge von GeoWorks) |
 | `icon/` | Programmsymbol und `postbuild.pl` (Menüs, Vis-Klasse, Objektblock, Symbol) |
 | `tools/` | Erzeugen von Werkzeugsymbolen (`gen_icons.py`) und Hilfetext (`help_de.txt` → `gen_helptext.py`) |
 | `test/` | 8086-Emulatortest mit Kernel-Attrappen (132 Prüfungen) |

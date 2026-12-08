@@ -43,6 +43,7 @@ class Geos:
         self.handles = {}
         self.files = {}
         self.fdir = files_dir
+        self.ui = []; self.fs_path = ''; self.fs_name = ''; self.fs_text = ''; self.fs_flags = 0
         self.vw, self.vh = vw, vh
         self.canvas = Image.new('RGB', (vw, vh), (1, 2, 3))
         self.area = (0, 0, 0)
@@ -69,7 +70,11 @@ class Geos:
         assert intno in (0x80, 0x81)
         ip = self.reg(UC_X86_REG_IP)
         o = self.w(CS, ip)
-        if intno == 0x81:            # UI library: 213 grab mouse, 204 release
+        if intno == 0x81 and o == 149:   # UserStandardDialog
+            R = self.reg
+            self.asked = getattr(self, 'asked', []) + [(R(UC_X86_REG_AX), self.cstr(R(UC_X86_REG_DI), R(UC_X86_REG_BP)), self.cstr(R(UC_X86_REG_CX), R(UC_X86_REG_DX)))]
+            self.setreg(UC_X86_REG_AX, getattr(self, 'answer', 3))
+        elif intno == 0x81:            # UI library: 213 grab mouse, 204 release
             assert o in (213, 204), o
             assert self.reg(UC_X86_REG_DS) == OBJ and self.reg(UC_X86_REG_SI) == 0x22, 'Mausgriff ohne *DS:SI = Objekt'
             self.grab = (o == 213)
@@ -104,15 +109,44 @@ class Geos:
                 assert ds == OBJ and si == 0x22, 'Vis-Oberklasse ohne *DS:SI = Objekt (DS=%04x SI=%04x)' % (ds, si)
             self.supers = getattr(self, 'supers', 0) + 1
         elif o == 150:   # GeodeGetResourceHandle
-            assert bx == 11; self.setreg(UC_X86_REG_BX, 0x3333)
+            assert bx in (3, 11); self.setreg(UC_X86_REG_BX, 0x3333)
         elif o == 169:   # ObjMessage
-            assert ax == 0x2063 and bx == 0x3333 and si == 0x22, hex(ax)
-            self.setreg(UC_X86_REG_BP, 0x77)
+            bp = R(UC_X86_REG_BP)
+            if bx == 0x2222:                         # to our process (queued)
+                self.ui.append(('proc', ax, cx, dx, di))
+            elif ax == 0x2063:
+                assert bx == 0x3333 and si == 0x22
+                self.setreg(UC_X86_REG_BP, 0x77)
+            else:                                    # UI objects in the interface block
+                assert bx == 0x3333, hex(bx)
+                if ax == 0x4203: self.ui.append((ax, si, self.cstr(cx, dx), bp))
+                elif ax == 0x2200: self.ui.append((ax, si, self.cstr(dx, bp)))
+                elif ax == 0x4202:
+                    self.wr(cx, dx, self.fs_path.encode() + b'\0'); self.setreg(UC_X86_REG_BP, 7)
+                    self.ui.append((ax, si))
+                elif ax == 0x4200:
+                    if cx == 0: self.setreg(UC_X86_REG_BP, self.fs_flags)
+                    else: self.wr(cx, dx, self.fs_name.encode() + b'\0')
+                    self.ui.append((ax, si, cx))
+                elif ax == 0x2204:
+                    t = self.fs_text.encode()
+                    if not t: self.setreg(UC_X86_REG_AX, 0)
+                    else:
+                        seg = self.next_seg; self.next_seg += len(t) // 16 + 2
+                        self.wr(seg, 0, t); h = 0x100 + len(self.handles) * 16; self.handles[h] = seg
+                        self.setreg(UC_X86_REG_AX, h); self.setreg(UC_X86_REG_CX, len(t))
+                    self.ui.append((ax, si))
+                else:
+                    assert ax in (0x4197, 0x419b, 0x421a), hex(ax)
+                    self.ui.append((ax, si, cx))
+        elif o == 149: self.setreg(UC_X86_REG_BX, 0x2222)   # GeodeGetProcessHandle
         elif o == 76: self.cwd = ''
         elif o == 51: self.cwd = self.cstr(ds, dx) + '\\'
         elif o == 73: self.dirs = getattr(self, 'dirs', []) + [getattr(self, 'cwd', '')]
         elif o == 74: self.cwd = self.dirs.pop()
-        elif o in (2, 5, 6, 310, 446, 447, 212, 346, 316, 359, 330, 366, 362):
+        elif o == 212:
+            assert di == 0x77, 'GrDestroyState mit falschem DI %04x (bad handle)' % di
+        elif o in (2, 5, 6, 310, 446, 447, 346, 316, 359, 330, 366, 362):
             if o == 5: self.setreg(UC_X86_REG_AX, self.handles.get(bx, 0))
         elif o == 211: self.setreg(UC_X86_REG_DI, 0x77)
         elif o == 440:
@@ -168,7 +202,9 @@ class Geos:
                 self.canvas.paste(self.area, (x0, y0, x1, y1))
         elif o == 326:  # GrDrawBitmap, 24 bit uncompacted only
             wd, ht, comp, typ = struct.unpack('<HHBB', self.rd(ds, si, 6))
-            assert (comp, typ) == (0, 3) and ht == 1, (comp, typ, ht)
+            if (comp, typ) != (0, 3):   # e.g. the 4 bit logo of the info dialog: not drawn
+                self.cf(0); return
+            assert ht == 1, (comp, typ, ht)
             px = self.rd(ds, si + 6, wd * 3)
             for i in range(wd):
                 x = ax + i

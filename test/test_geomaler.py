@@ -259,15 +259,19 @@ fresh(g); g.setv(V['ZOOM'], 8 * 8); g.setv(V['SX'], 0); g.setv(V['SY'], 0)
 lseg = g.v(V['LSEG'])
 g.call('kbd_char', far=True, cx=ord('#'), dx=0)
 check(g.w(lseg, 6464 + 88) == 1, 'Taste #: Raster ein')
-c_in = g.canvas.getpixel((CX0 + 3 * 8 + 2, CY0 + 2 * 8 + 2)); c_gr = g.canvas.getpixel((CX0 + 3 * 8 + 7, CY0 + 2 * 8 + 3))
-check(c_in == (255, 255, 255) and c_gr == (170, 170, 170), 'Raster: feine graue Linie zwischen den Punkten')
-drag(g, T_PEN, (3, 2), [(10, 2)])
-c_in = g.canvas.getpixel((CX0 + 5 * 8 + 2, CY0 + 2 * 8 + 2)); c_gr = g.canvas.getpixel((CX0 + 5 * 8 + 7, CY0 + 2 * 8 + 3))
-check(c_in == (170, 0, 0) and c_gr == (170, 170, 170), 'Raster bleibt beim Malen erhalten')
+GR, GR2, WH = (170, 170, 170), (85, 85, 85), (255, 255, 255)
+px = lambda x, y: g.canvas.getpixel((x, y))
+check(px(CX0 + 10 * 8, CY0 + 2 * 8 + 3) == GR and px(CX0 + 3 * 8 + 7, CY0 + 2 * 8 + 3) == WH and px(CX0 + 3 * 8 + 2, CY0 + 2 * 8 + 2) == WH,
+      'Raster: graue Linie alle 10 Punkte, dazwischen keine')
+check(px(CX0 + 5 * 8 + 3, CY0 + 10 * 8) == GR and px(CX0 + 5 * 8 + 3, CY0 + 9 * 8 + 7) == WH, 'Raster: waagerechte Linie bei Zeile 10')
+check(px(CX0 + 50 * 8, CY0 + 3) == GR2 if CX0 + 50 * 8 < g.vw - 8 else True, 'Raster: dunkler alle 50 Punkte')
+drag(g, T_PEN, (3, 2), [(14, 2)])
+check(px(CX0 + 5 * 8 + 2, CY0 + 2 * 8 + 2) == (170, 0, 0) and px(CX0 + 10 * 8, CY0 + 2 * 8 + 3) == GR and px(CX0 + 12 * 8 + 3, CY0 + 2 * 8 + 3) == (170, 0, 0),
+      'Raster bleibt beim Malen erhalten, die Malfarbe auch nach der Linie')
 drag(g, T_RECT, (20, 5), [(40, 30), (25, 10)])
-check(g.canvas.getpixel((CX0 + 35 * 8 + 7, CY0 + 25 * 8 + 3)) == (170, 170, 170), 'Raster nach der Vorschau wiederhergestellt')
+check(px(CX0 + 30 * 8, CY0 + 25 * 8 + 3) == GR, 'Raster nach der Vorschau wiederhergestellt')
 g.call('menu_grid', far=True)
-check(g.w(lseg, 6464 + 88) == 0 and g.canvas.getpixel((CX0 + 35 * 8 + 7, CY0 + 25 * 8 + 3)) == (255, 255, 255), 'Menue Ansicht/Raster: aus')
+check(g.w(lseg, 6464 + 88) == 0 and px(CX0 + 30 * 8, CY0 + 25 * 8 + 3) == WH, 'Menue Ansicht/Raster: aus')
 # fit to the window
 g.call('menu_fit', far=True)
 z0 = g.v(V['ZOOM'])
@@ -321,44 +325,63 @@ g.call('kbd_char', far=True, cx=ord('z'), dx=0)
 check(g.v(V['TOOL']) == T_PEN and len(pts(g, 4)) == 0, 'z ohne Strg tut nichts Falsches')
 # save question
 drag(g, T_PEN, (5, 5), [(9, 5)])
+g.answer = 3
 g.call('kbd_char', far=True, cx=ord('n'), dx=0x1000)
-check(g.v(V['MODE']) == 5 and len(pts(g, 4)) == 5, 'Strg+N bei geaendertem Bild: Frage erscheint')
-g.call('kbd_char', far=True, cx=0x1b, dx=0)
-check(g.v(V['MODE']) == 0 and len(pts(g, 4)) == 5, 'Abbrechen: Bild bleibt')
+q = g.asked[-1]
+check(q[0] == 0x0300 and '\x01' in q[1] and q[2] == 'Unbenannt' and len(pts(g, 4)) == 5,
+      'Strg+N bei geaendertem Bild: GeoWorks-Frage (UserStandardDialog, Ja/Nein/Abbruch) mit dem Bildnamen')
+check(g.v(V['MODE']) == 0 and len(pts(g, 4)) == 5 and g.w(g.v(V['LSEG']), LV + 160) == 0, 'Abbruch: Bild bleibt')
+g.answer = 2
 g.call('menu_new', far=True)
-ax0, ay0 = g.w(lseg, LV + 172), g.w(lseg, LV + 174)
-g.call('start_select', far=True, cx=ax0 + (440 - 116) // 2 + 10, dx=ay0 + 120 - 34 + 5)
-check(g.v(V['MODE']) == 0 and len(pts(g, 4)) == 0 and g.v(V['DIRTY']) == 0, 'Nicht speichern: neues Bild')
+check(g.v(V['MODE']) == 0 and len(pts(g, 4)) == 0 and g.v(V['DIRTY']) == 0, 'Nein (nicht speichern): neues Bild')
+# 1.0: the GeoWorks file dialogs (GenFileSelector), emulated UI side
+OD_DLG, OD_FS, OD_OPEN, SD_DLG, SD_FS, SD_NAME, SD_SAVE, SD_CANCEL = 0xB0, 0xB8, 0xC0, 0xCA, 0xD2, 0xD6, 0xE0, 0xE6
+FSD = 0xE8
 drag(g, T_PEN, (5, 5), [(9, 5)])
 g.setv(V['HASNAME'], 0)
-g.call('menu_open', far=True)
-g.call('start_select', far=True, cx=ax0 + 14 + 10, dx=ay0 + 120 - 34 + 5)
-check(g.v(V['MODE']) == 2, 'Speichern ohne Namen: Namenseingabe')
-for ch in 'NEU1': key(g, ch)
-key(g, 0x0d)
-check(os.path.exists(os.path.join(D, '_GEOWORKS_WORLD_DOCUMENT_NEU1.PCX')) and g.v(V['MODE']) == 1, 'Gespeichert, danach geht die Dateiliste auf')
-# file list: one click selects, a double click (second click on the same row) opens
-n = g.v(V['NROW']); last = n - 1
-rowy = lambda r: LIST_Y + (r - g.v(V['LTOP'])) * 16 + 4
-g.call('start_select', far=True, cx=60, dx=rowy(last))
-check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: ein Klick waehlt nur aus (Zeile %d von %d)' % (last, n))
-key(g, 0x90)
-check(g.v(V['MODE']) == 1, 'Dateiliste: Pfeil hoch nach dem Klick oeffnet nichts')
-ticks = lambda t: g.wr(0, 0x46c, t.to_bytes(2, 'little'))
-ticks(100)
-g.call('start_select', far=True, cx=60, dx=rowy(last))
-ticks(130)
-g.call('start_select', far=True, cx=60, dx=rowy(last))
-check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: zwei langsame Klicks (1,6 s) oeffnen nicht')
-ticks(0xfffe)
-key(g, 0x90)
-g.call('start_select', far=True, cx=60, dx=rowy(last))
-check(g.v(V['MODE']) == 1 and g.v(LSEL) == last, 'Dateiliste: nach Pfeiltaste zaehlt der Klick als erster Klick')
-ticks(7)
-d0 = g.cstr(g.v(V['LSEG']), 128)
-g.call('start_select', far=True, cx=60, dx=rowy(last))
-d1 = g.cstr(g.v(V['LSEG']), 128)
-check(g.v(V['MODE']) == 0 or d1 != d0, 'Dateiliste: Doppelklick oeffnet (auch ueber den Zaehlerueberlauf): %s -> %s' % (d0, d1))
+g.answer = 1; g.ui.clear()
+g.call('menu_open', far=True)                                                 # Frage: Ja
+check(g.v(V['MODE']) == 0 and g.v(FSD) == 2 and (0x2200, SD_NAME, 'BILD') in g.ui and (0x4197, SD_DLG) in [u[:2] for u in g.ui],
+      'Speichern ohne Namen: Dialog "Speichern unter" mit Vorschlag BILD')
+sp = [u for u in g.ui if u[0] == 0x4203]
+check(sp and sp[0][1] == SD_FS and sp[0][2].endswith('\\DOCUMENT'), 'Dateiauswahl beginnt in GEOWORKS\\DOCUMENT: ' + (sp[0][2] if sp else '-'))
+g.ui.clear(); g.fs_text = ''
+g.call('fs_action', far=True, cx=0x3333, dx=SD_SAVE)
+check(not any(u[0] == 0x419b for u in g.ui) and 'Namen' in g.cstr(g.v(V['LSEG']), L_MSG), 'Ohne Namen: Dialog bleibt offen, Hinweis')
+g.fs_text = 'neu 1.pcx'; g.fs_path = '\\GEOWORKS\\DOCUMENT'
+g.call('fs_action', far=True, cx=0x3333, dx=SD_SAVE)
+check((0x419b, SD_DLG) in [u[:2] for u in g.ui] and ('proc', 0x0c0d, 0xffff, 0xffff, 0x4000) in g.ui, 'Speichern: Dialog zu, Auftrag in die eigene Warteschlange')
+g.ui.clear()
+g.call('fs_action', far=True, cx=0xffff, dx=0xffff)
+saved = os.path.join(D, '_GEOWORKS_DOCUMENT_NEU1.PCX')
+check(os.path.exists(saved) and g.v(V['HASNAME']) == 1 and g.cstr(g.v(V['LSEG']), 256) == '\\GEOWORKS\\DOCUMENT\\NEU1.PCX', 'Gespeichert als NEU1.PCX im gewaehlten Ordner')
+check(g.v(FSD) == 1 and (0x4197, OD_DLG) in [u[:2] for u in g.ui], 'Danach (Oeffnen wartete): Dialog "Oeffnen"')
+check([u for u in g.ui if u[0] == 0x4203][0][2] == '\\GEOWORKS\\DOCUMENT', 'Oeffnen beginnt im Ordner des Bildes')
+# Oeffnen button: ask the selector for the entry and open it
+g.ui.clear(); g.fs_flags = 0x0005
+g.call('fs_action', far=True, cx=0x3333, dx=OD_OPEN)
+check((0x421a, OD_FS, 0x0005) in g.ui, 'Knopf Oeffnen: Eintrag oeffnen (0x421A)')
+# the selector reports an opened file
+g.call('menu_new', far=True); g.call('menu_new', far=True)
+check(len(pts(g, 4)) == 0, 'Neues leeres Bild')
+g.setv(FSD, 1); g.ui.clear(); g.fs_name = 'NEU1.PCX'
+g.call('fs_action', far=True, cx=0x1234, dx=0x5678, bp=0x2000)
+check((0x419b, OD_DLG) in [u[:2] for u in g.ui] and ('proc', 0x0c0d, 0xffff, 0xffff, 0x4000) in g.ui, 'Doppelklick auf eine Datei: Dialog zu')
+g.call('fs_action', far=True, cx=0xffff, dx=0xffff)
+check(len(pts(g, 4)) == 5 and g.v(V['HASNAME']) == 1 and g.v(FSD) == 0, 'Bild aus der Dateiauswahl geoeffnet')
+g.setv(FSD, 1); g.ui.clear()
+g.call('fs_action', far=True, cx=0x1234, dx=0x5678, bp=0x2000 | 0x8000)
+check(not g.ui, 'Doppelklick auf einen Ordner: die Auswahl geht selbst hinein')
+# Speichern unter with a name; a double clicked picture fills the name field
+g.call('menu_saveas', far=True)
+check(g.v(FSD) == 2 and (0x2200, SD_NAME, 'NEU1') in g.ui, 'Speichern unter: Name des Bildes vorgeschlagen')
+g.ui.clear(); g.fs_name = 'ALT.PCX'
+g.call('fs_action', far=True, cx=0x1234, dx=0x5678, bp=0x2000)
+check((0x2200, SD_NAME, 'ALT') in g.ui and not any(u[0] == 0x419b for u in g.ui), 'Doppelklick im Speichern-Dialog: Name uebernommen')
+g.es = None
+lseg2 = g.v(V['LSEG']); g.wr(lseg2, LV + 160, b'\2\0')
+g.call('fs_action', far=True, cx=0x3333, dx=SD_CANCEL)
+check(g.v(FSD) == 0 and g.w(lseg2, LV + 160) == 0, 'Abbruch: keine wartende Aktion')
 g.call('menu_new', far=True)
 g.setv(V['MODE'], 0)
 g.call('menu_new', far=True)
@@ -411,7 +434,7 @@ g.setv(V['TOOL'], T_PEN); g.setv(V['COL'], 4)
 g.call('start_select', far=True, cx=xo(g, 12) + 1, dx=yo(g, 7) + 1); g.call('end_select', far=True)
 check(image(g)[2][7 * 320 + 12] == 4, 'Lupe 3,25: Klick malt den getroffenen Punkt')
 g.call('kbd_char', far=True, cx=ord('#'), dx=0)
-check(g.canvas.getpixel((xo(g, 31) - 1, yo(g, 30) + 1)) == (170, 170, 170), 'Raster bei 3,25fach sichtbar')
+check(g.canvas.getpixel((xo(g, 30), yo(g, 31) + 1)) == (170, 170, 170) and g.canvas.getpixel((xo(g, 31), yo(g, 31) + 1)) != (170, 170, 170), 'Raster bei 3,25fach sichtbar')
 g.call('kbd_char', far=True, cx=ord('#'), dx=0)
 g.setv(V['ZOOM'], 16); g.call('repaint')
 
@@ -420,8 +443,8 @@ fresh(g); g.setv(V['ZOOM'], 16); g.call('repaint')
 lseg = g.v(V['LSEG'])
 g.w(lseg, 6464 + 88) and g.call('menu_grid', far=True)
 g.call('menu_grid', far=True)
-check(g.w(lseg, 6464 + 88) == 1 and g.v(V['ZOOM']) == 24 and g.v(V['MSG']) == 1,
-      'Raster bei 2fach eingeschaltet: Lupe auf 3fach, Meldung: ' + g.cstr(lseg, L_MSG))
+check(g.w(lseg, 6464 + 88) == 1 and g.v(V['ZOOM']) == 16 and g.v(V['MSG']) == 1,
+      'Raster bei 2fach eingeschaltet, Lupe bleibt, Meldung: ' + g.cstr(lseg, L_MSG))
 g.call('menu_grid', far=True)
 check(g.w(lseg, 6464 + 88) == 0 and g.cstr(lseg, L_MSG) == 'Raster aus', 'Raster aus mit Meldung')
 g.call('menu_fit', far=True)
@@ -515,7 +538,6 @@ g.wr(lseg, L_FULL, b'FEHLT.PCX\0')
 g.call('pcx_load')
 check(g.v(V['W']) == 301, 'Fehlende Datei: ' + g.cstr(lseg, L_MSG))
 
-# ---------------------------------------------------------------- screen
 def expect_canvas(g):
     z = g.v(V['ZOOM']) // 8; sx, sy = g.v(V['SX']), g.v(V['SY'])
     w, h, img = image(g); p = pal(g)
@@ -530,6 +552,85 @@ def expect_canvas(g):
                 n += 1
                 if g.canvas.getpixel((x + dx, y + dy)) != tuple(p[c*3:c*3+3]): bad += 1
     return n, bad
+# ---------------------------------------------------------------- 0.7: select, copy, paste
+T_SEL = 10
+g.setv(V['TC'], 1); fresh(g)
+ll = g.v(V['LSEG'])
+drag(g, T_RECTF, (10, 10), [(19, 14)])
+R0 = pts(g, 4)
+check(len(R0) == 50, 'Testrechteck 10 x 5')
+before = bytes(image(g)[2])
+drag(g, T_SEL, (8, 8), [(15, 12), (21, 16)])
+check(g.w(ll, LV + 156) == 1 and [g.w(ll, LV + o) for o in (192, 194, 196, 198)] == [8, 8, 21, 16], 'Markieren: Bereich 8,8 - 21,16')
+check(bytes(image(g)[2]) == before, 'Markieren aendert das Bild nicht')
+fx, fy = CX0 + (8 - g.v(V['SX'])) * 2, CY0 + (8 - g.v(V['SY'])) * 2
+check(g.canvas.getpixel((fx, fy)) == (0, 0, 0) and g.canvas.getpixel((fx + 1, fy + 1)) == (255, 255, 255), 'Rahmen schwarz/weiss um die Markierung')
+check(g.canvas.getpixel((fx + 3 * 2, fy + 3 * 2)) == tuple(pal(g)[4*3:4*3+3]), 'Bild innerhalb des Rahmens bleibt sichtbar')
+g.call('menu_copy', far=True)
+cseg = g.w(ll, LV + 158)
+check(cseg != 0 and g.w(cseg, 0) == 14 and g.w(cseg, 2) == 9, 'Kopieren: 14 x 9 Punkte in der Zwischenablage')
+check(g.rd(cseg, 4 + 2 * 14 + 2, 1)[0] == 4 and g.rd(cseg, 4, 1)[0] != 4, 'Zwischenablage enthaelt das Rechteck')
+check('Kopiert: 14 x 9 Punkte' in g.cstr(ll, L_MSG), 'Statuszeile: ' + g.cstr(ll, L_MSG))
+g.call('kbd_char', far=True, cx=ord('v'), dx=0x3000)            # Ctrl+V
+check(g.w(ll, LV + 156) == 2 and g.v(V['TOOL']) == T_SEL and bytes(image(g)[2]) == before, 'Strg+V: eingefuegt an der Markierung, verschiebbar')
+drag(g, T_SEL, (12, 12), [(30, 20), (42, 32)])
+check(pts(g, 4) == R0 | {(x + 30, y + 20) for (x, y) in R0}, 'Eingefuegte Kopie mit der Maus verschoben (30, 20), das Original bleibt')
+check([g.w(ll, LV + o) for o in (192, 194, 196, 198)] == [38, 28, 51, 36], 'Markierung wandert mit')
+n, bad = expect_canvas(g)
+check(bad == 0, 'Anzeige nach dem Verschieben stimmt')
+g.call('menu_undo', far=True)
+check(bytes(image(g)[2]) == before and g.w(ll, LV + 156) == 0, 'Rueckgaengig: Einfuegen zurueckgenommen, keine Markierung')
+drag(g, T_SEL, (10, 10), [(19, 14)])
+g.call('menu_cut', far=True)
+check(len(pts(g, 4)) == 0 and pts(g, g.v(V['BG'])) >= R0 and g.w(cseg, 0) == 10 and g.w(cseg, 2) == 5, 'Ausschneiden: Bereich in Hintergrundfarbe, 10 x 5 in der Zwischenablage')
+drag(g, T_SEL, (100, 100), [(101, 101)])
+g.call('menu_paste', far=True)
+check(pts(g, 4) == {(x + 90, y + 90) for (x, y) in R0}, 'Einfuegen an der neuen Markierung')
+drag(g, T_SEL, (95, 95), [(400, 400)])
+check(g.w(ll, LV + 156) == 1 and [g.w(ll, LV + o) for o in (196, 198)] == [319, 199], 'Markieren ausserhalb des Eingefuegten: neue Markierung, am Bildrand begrenzt')
+drag(g, T_PEN, (5, 150), [(6, 150)])
+check(g.w(ll, LV + 156) == 0, 'Malen mit dem Stift hebt die Markierung auf')
+g.call('menu_all', far=True)
+check(g.w(ll, LV + 156) == 1 and [g.w(ll, LV + o) for o in (192, 194, 196, 198)] == [0, 0, 319, 199], 'Alles markieren')
+g.call('kbd_char', far=True, cx=ord('c'), dx=0x3000)
+check(g.w(cseg, 0) == 320 and g.w(cseg, 2) == 200, 'Strg+C: ganzes Bild kopiert')
+c0 = g.v(V['COL']); n0 = g.supers
+g.call('kbd_char', far=True, cx=ord('.'), dx=0x0800)
+check(g.v(V['COL']) == c0 and g.supers == n0 + 1, 'Umsch+Entf (Ziffernblock .) geht an das Menue weiter, nicht naechste Farbe')
+g.setv(V['TOOL'], T_PEN); key(g, 'm')
+check(g.v(V['TOOL']) == T_SEL, 'Taste M: Werkzeug Markieren')
+g.call('kbd_char', far=True, cx=ord('x'), dx=0)
+check(g.v(V['TOOL']) == T_ERASE, 'x ohne Strg bleibt der Radierer')
+# palette goes with the clipboard
+LP = L_PAL
+g.call('new_picture'); g.call('refit')
+lsg = g.v(V['LSEG'])
+pal0 = bytes(pal(g))
+g.wr(lsg, LP + 3 * 200, bytes([1, 2, 3])); g.wr(lsg, LP + 3 * 201, bytes([250, 5, 5]))
+g.wr(g.v(V['ISEG']), 0, bytes([200, 201, 200, 201]))
+g.call('menu_all', far=True); g.call('menu_copy', far=True)
+g.call('new_picture'); g.call('refit'); g.setv(V['DIRTY'], 0); g.setv(V['HASNAME'], 0)
+check(bytes(pal(g)) == pal0, 'Neues Bild: Standardpalette')
+g.call('menu_paste', far=True)
+check(bytes(pal(g))[600:606] == bytes([1, 2, 3, 250, 5, 5]) and bytes(image(g)[2][:4]) == bytes([200, 201, 200, 201]),
+      'Einfuegen in ein neues Bild: Palette der Zwischenablage uebernommen')
+g.call('new_picture'); g.call('refit'); g.setv(V['DIRTY'], 1)
+g.call('menu_paste', far=True)
+p2 = pal(g); i0, i1 = image(g)[2][0], image(g)[2][1]
+check(tuple(p2[i0*3:i0*3+3]) == (0, 0, 0) and p2[i1*3] > 150 and p2[i1*3+1] < 80, 'Einfuegen in ein geaendertes Bild: naechste Farben (%d, %d)' % (i0, i1))
+# info dialog: the process paints the info view
+calls0 = dict(g.calls)
+g.call('info_exposed', far=True, cx=0x99)
+check(g.calls.get(326, 0) > calls0.get(326, 0) and g.calls.get(330, 0) - calls0.get(330, 0) == 10, 'Info-Fenster: Logo und 10 Zeilen')
+c169 = g.calls.get(169, 0)
+g.call('menu_info', far=True)
+check(g.calls.get(169, 0) == c169 + 1, 'Datei/Info ueber GeoMaler oeffnet den Dialog')
+geo = open('../out/GEOMALER.GEO', 'rb').read()
+check(b'Info \x9fber GeoMaler' in geo and b'Ausschneiden' in geo and b'Einf\x9fgen' in geo and bytes.fromhex('1b0f') in geo, 'Menues: Info ueber GeoMaler, Bearbeiten mit Zwischenablage')
+
+# ---------------------------------------------------------------- screen
+g.ww = None
+g.wr(ll, LV + 156, b'\0\0')   # no selection frame on the canvas
 for tc in (1, 0):
     for zz in (1, 3, 8):
         g.setv(V['TC'], tc); g.setv(V['ZOOM'], zz * 8); g.setv(V['SX'], 5); g.setv(V['SY'], 4)

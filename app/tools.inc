@@ -93,32 +93,9 @@ span_screen:
  call y_of
  mov [es:G_Y1],ax
  pop ax
- cmp word [es:L_GRID],0
- je .whole
- cmp word [V_ZOOM],GRID_MIN
- jb .whole
- ; grid: one cell per pixel, the last row and column stay grid
- mov [es:G_X],ax
- mov [es:G_N],cx
-.cell:
- mov es,[V_LSEG]
- mov ax,[es:G_X]
- cmp ax,[es:G_N]
- jg .pv
- inc word [es:G_X]
- push ax
- inc ax
- call x_of
- mov cx,ax
- dec cx
- pop ax
- call x_of
- mov bx,[es:G_Y]
- mov dx,[es:G_Y1]
- dec dx
- call fill
- jmp .cell
 .whole:
+ mov [es:G_X],ax                  ; columns for the grid
+ mov [es:G_N],cx
  push ax
  mov ax,cx
  inc ax
@@ -129,6 +106,7 @@ span_screen:
  mov bx,[es:G_Y]
  mov dx,[es:G_Y1]
  call fill
+ call grid_span
 .pv:
  pop cx
  pop bx
@@ -156,16 +134,16 @@ span_screen:
 .r:
  ret
 
-; fine grid over the part just drawn by draw_image (cells of 3 pixels and more)
+; coarse grid (L_GRID): a line every GRID_STEP picture points (lighter),
+; every GRID_BIG darker - for orientation, at every magnification. The line
+; lies on the left / top edge of the point.
+; over the part just drawn by draw_image on the canvas (not the preview)
 draw_grid:
  mov es,[V_LSEG]
  cmp word [es:L_GRID],0
  je .r
- cmp word [es:D_Z],GRID_MIN
- jb .r
- mov al,GRID_COL
- call set_area
- mov es,[V_LSEG]
+ cmp word [es:D_X0],CX0
+ jne .r
  mov ax,[es:D_SY]
  call dpos_y
  mov [es:D_Y],ax                  ; top
@@ -180,19 +158,23 @@ draw_grid:
  add ax,[es:D_NC]
  call dpos_x
  mov [es:D_XFR],ax                ; right
+ ; columns
  mov ax,[es:D_SX]
+ call grid_first
  mov [es:D_XF],ax
- mov ax,[es:D_NC]
- mov [es:D_H],ax
 .v:
  mov es,[V_LSEG]
- cmp word [es:D_H],0
- je .hz
- dec word [es:D_H]
- inc word [es:D_XF]
  mov ax,[es:D_XF]
+ mov cx,[es:D_SX]
+ add cx,[es:D_NC]
+ cmp ax,cx
+ jae .hz
+ add word [es:D_XF],GRID_STEP
+ call grid_colour
+ mov es,[V_LSEG]
+ mov ax,[es:D_XF]
+ sub ax,GRID_STEP
  call dpos_x
- dec ax
  mov cx,ax
  inc cx
  mov bx,[es:D_Y]
@@ -200,19 +182,23 @@ draw_grid:
  call fill
  jmp .v
 .hz:
+ mov es,[V_LSEG]
  mov ax,[es:D_SY]
+ call grid_first
  mov [es:D_XF],ax
- mov ax,[es:D_NR]
- mov [es:D_H],ax
 .h:
  mov es,[V_LSEG]
- cmp word [es:D_H],0
- je .r
- dec word [es:D_H]
- inc word [es:D_XF]
  mov ax,[es:D_XF]
+ mov cx,[es:D_SY]
+ add cx,[es:D_NR]
+ cmp ax,cx
+ jae .r
+ add word [es:D_XF],GRID_STEP
+ call grid_colour
+ mov es,[V_LSEG]
+ mov ax,[es:D_XF]
+ sub ax,GRID_STEP
  call dpos_y
- dec ax
  mov bx,ax
  mov dx,ax
  inc dx
@@ -220,6 +206,96 @@ draw_grid:
  mov cx,[es:D_XFR]
  call fill
  jmp .h
+.r:
+ ret
+
+; AX -> first multiple of GRID_STEP >= AX
+grid_first:
+ push cx
+ push dx
+ add ax,GRID_STEP-1
+ xor dx,dx
+ mov cx,GRID_STEP
+ div cx
+ mul cx
+ pop dx
+ pop cx
+ ret
+
+; area colour for the grid line at picture coordinate AX (multiple of
+; GRID_STEP): every GRID_BIG darker. Keeps BX..DX.
+grid_colour:
+ push bx
+ push cx
+ push dx
+ xor dx,dx
+ mov cx,GRID_BIG
+ div cx
+ mov al,GRID_COL
+ or dx,dx
+ jnz .c
+ mov al,GRID_COL2
+.c:
+ call set_area
+ pop dx
+ pop cx
+ pop bx
+ ret
+
+; grid lines in the span just painted by span_screen: columns G_X..G_N of
+; the picture row BX, window rows G_Y..G_Y1 (ES = state block)
+grid_span:
+ mov es,[V_LSEG]
+ cmp word [es:L_GRID],0
+ je .r
+ push bx
+ ; horizontal line: the row is a multiple of GRID_STEP
+ mov ax,bx
+ xor dx,dx
+ mov cx,GRID_STEP
+ div cx
+ or dx,dx
+ jnz .cols
+ mov ax,bx
+ call grid_colour
+ mov es,[V_LSEG]
+ mov ax,[es:G_N]
+ inc ax
+ call x_of
+ mov cx,ax
+ mov ax,[es:G_X]
+ call x_of
+ mov bx,[es:G_Y]
+ mov dx,bx
+ inc dx
+ call fill
+.cols:
+ mov es,[V_LSEG]
+ mov ax,[es:G_X]
+ call grid_first
+.c1:
+ mov es,[V_LSEG]
+ cmp ax,[es:G_N]
+ ja .done
+ push ax
+ call grid_colour
+ pop ax
+ push ax
+ call x_of
+ mov cx,ax
+ inc cx
+ mov es,[V_LSEG]
+ mov bx,[es:G_Y]
+ mov dx,[es:G_Y1]
+ call fill
+ pop ax
+ add ax,GRID_STEP
+ jmp .c1
+.done:
+ mov es,[V_LSEG]                  ; the painting colour again
+ mov al,[es:L_DCOL]
+ call set_pal_area
+ pop bx
 .r:
  ret
 
@@ -1090,7 +1166,7 @@ panel_click:
 .r:
  ret
 
-tool_name: dw s_n0,s_n1,s_n2,s_n3,s_n4,s_n5,s_n6,s_n7,s_n8,s_n9
+tool_name: dw s_n0,s_n1,s_n2,s_n3,s_n4,s_n5,s_n6,s_n7,s_n8,s_n9,s_n10
 s_n0: db 'Stift',0
 s_n1: db 'Linie',0
 s_n2: db 'Ellipse',0
@@ -1101,6 +1177,7 @@ s_n6: db 'F',0x9f,'llen',0
 s_n7: db 'Radierer',0
 s_n8: db 'Hand',0
 s_n9: db 'Pipette',0
+s_n10: db 'Markieren',0
 s_fg: db 'Malfarbe',0
 s_bg: db 'Hintergrund',0
 s_nr: db 'Nr. ',0

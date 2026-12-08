@@ -12,7 +12,7 @@ python3 tools/gen_icons.py >/dev/null && python3 tools/gen_helptext.py 72 76 >/d
 (cd icon && python3 make_icon.py >/dev/null && python3 build_monikers.py >/dev/null)
 (cd "$SDK" && perl sdk.pl build --project "$HERE/app" >/dev/null)
 mkdir -p out
-perl icon/postbuild.pl "$SDK/build/geomaler/geomaler.geo" out/GEOMALER.GEO icon 640 440
+perl icon/postbuild.pl "$SDK/build/geomaler/geomaler.geo" out/GEOMALER.GEO icon 640 320
 # Emulator-Test (braucht python3 mit unicorn und pillow)
 if [ "$1" = "test" ]; then
   (cd test && nasm -f bin -I "$SDK/tools/ensemble12/" -I ../app/ -o g.bin wrap.nasm && python3 test_geomaler.py)
